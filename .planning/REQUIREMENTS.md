@@ -72,32 +72,32 @@ Which phases cover which requirements. Updated during roadmap creation.
 
 | Requirement | Phase | Status |
 |-------------|-------|--------|
-| MEME-01 | TBD | Pending |
-| MEME-02 | TBD | Pending |
-| MEME-03 | TBD | Pending |
-| MEME-04 | TBD | Pending |
-| DATA-01 | TBD | Pending |
-| DATA-02 | TBD | Pending |
-| DATA-03 | TBD | Pending |
-| MAP-01 | TBD | Pending |
-| MAP-02 | TBD | Pending |
-| MAP-03 | TBD | Pending |
-| MAP-04 | TBD | Pending |
-| MAP-05 | TBD | Pending |
-| MAP-06 | TBD | Pending |
-| HOVER-01 | TBD | Pending |
-| HOVER-02 | TBD | Pending |
-| HOVER-03 | TBD | Pending |
-| HOVER-04 | TBD | Pending |
-| PERF-01 | TBD | Pending |
-| PERF-02 | TBD | Pending |
-| PERF-03 | TBD | Pending |
+| MEME-01 | Phase 1 | Pending |
+| MEME-02 | Phase 1 | Pending |
+| MEME-03 | Phase 1 | Pending |
+| MEME-04 | Phase 3 | Pending |
+| DATA-01 | Phase 2 | Pending |
+| DATA-02 | Phase 2 | Pending |
+| DATA-03 | Phase 2 | Pending |
+| MAP-01 | Phase 2 | Pending |
+| MAP-02 | Phase 2 | Pending |
+| MAP-03 | Phase 2 | Pending |
+| MAP-04 | Phase 2 | Pending |
+| MAP-05 | Phase 2 | Pending |
+| MAP-06 | Phase 2 | Pending |
+| HOVER-01 | Phase 3 | Pending |
+| HOVER-02 | Phase 3 | Pending |
+| HOVER-03 | Phase 3 | Pending |
+| HOVER-04 | Phase 3 | Pending |
+| PERF-01 | Phase 1 | Pending |
+| PERF-02 | Phase 2 | Pending |
+| PERF-03 | Phase 3 | Pending |
 
 **Coverage:**
 - v1 requirements: 20 total
-- Mapped to phases: 0
-- Unmapped: 20
+- Mapped to phases: 20
+- Unmapped: 0
 
 ---
 *Requirements defined: 2026-07-08*
-*Last updated: 2026-07-08 after initial definition*
+*Last updated: 2026-07-08 after roadmap creation*
