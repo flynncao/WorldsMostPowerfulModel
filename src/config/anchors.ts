@@ -4,96 +4,80 @@ type ModelAnchor = {
   width: number;
   assetPath: string;
   alt: string;
-};
-
-type CleanupAnchor = {
-  x: number;
-  y: number;
-  width: number;
-  height: number;
+  title: string;
+  markerX: number;
+  markerY: number;
+  tooltipX: number;
+  tooltipY: number;
+  tooltipAlign: 'left' | 'center' | 'right';
 };
 
 export type ModelKey = 'chatgpt' | 'grok' | 'deepseek' | 'gemini' | 'claude';
 
 export const modelAnchors: Record<ModelKey, ModelAnchor> = {
   chatgpt: {
-    x: 0.507,
-    y: 0.107,
-    width: 0.31,
+    x: 0.5,
+    y: 0.12,
+    width: 0.255,
     assetPath: '/popular_models/chatgpt.png',
     alt: 'ChatGPT logo',
+    title: 'ChatGPT',
+    markerX: 0.5,
+    markerY: 0.252,
+    tooltipX: 0.5,
+    tooltipY: 0.315,
+    tooltipAlign: 'center',
   },
   grok: {
-    x: 0.163,
-    y: 0.398,
-    width: 0.25,
+    x: 0.155,
+    y: 0.41,
+    width: 0.21,
     assetPath: '/popular_models/grok.png',
     alt: 'Grok logo',
+    title: 'Grok',
+    markerX: 0.265,
+    markerY: 0.525,
+    tooltipX: 0.3,
+    tooltipY: 0.365,
+    tooltipAlign: 'left',
   },
   deepseek: {
-    x: 0.796,
-    y: 0.392,
-    width: 0.275,
+    x: 0.845,
+    y: 0.41,
+    width: 0.22,
     assetPath: '/popular_models/deepseek.png',
     alt: 'DeepSeek logo',
+    title: 'DeepSeek',
+    markerX: 0.735,
+    markerY: 0.525,
+    tooltipX: 0.705,
+    tooltipY: 0.365,
+    tooltipAlign: 'right',
   },
   gemini: {
-    x: 0.255,
-    y: 0.808,
-    width: 0.305,
+    x: 0.235,
+    y: 0.82,
+    width: 0.245,
     assetPath: '/popular_models/gemini.png',
     alt: 'Gemini logo',
+    title: 'Gemini',
+    markerX: 0.375,
+    markerY: 0.665,
+    tooltipX: 0.28,
+    tooltipY: 0.74,
+    tooltipAlign: 'left',
   },
   claude: {
-    x: 0.793,
-    y: 0.792,
-    width: 0.305,
+    x: 0.79,
+    y: 0.81,
+    width: 0.24,
     assetPath: '/popular_models/claude.png',
     alt: 'Claude logo',
+    title: 'Claude',
+    markerX: 0.66,
+    markerY: 0.665,
+    tooltipX: 0.74,
+    tooltipY: 0.74,
+    tooltipAlign: 'right',
   },
 };
-
-export const modelCleanup: Record<ModelKey, CleanupAnchor> = {
-  chatgpt: {
-    x: 0.51,
-    y: 0.107,
-    width: 0.56,
-    height: 0.12,
-  },
-  grok: {
-    x: 0.175,
-    y: 0.398,
-    width: 0.47,
-    height: 0.12,
-  },
-  deepseek: {
-    x: 0.808,
-    y: 0.392,
-    width: 0.47,
-    height: 0.12,
-  },
-  gemini: {
-    x: 0.27,
-    y: 0.808,
-    width: 0.48,
-    height: 0.13,
-  },
-  claude: {
-    x: 0.8,
-    y: 0.792,
-    width: 0.5,
-    height: 0.14,
-  },
-};
-
-export const markerCleanup = {
-  x: 0.392,
-  y: 0.666,
-  width: 0.26,
-  height: 0.23,
-} as const;
-
-export const markerAnchor = {
-  x: 0.378,
-  y: 0.617,
-} as const;
