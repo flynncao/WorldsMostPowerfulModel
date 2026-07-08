@@ -7,9 +7,9 @@
 
 ### Meme Experience
 
-- [ ] **MEME-01**: User can open a single-page website where the meme image experience is the primary screen.
-- [ ] **MEME-02**: User can see the existing local meme/model assets rendered without dashboard, table, card-grid, or filter UI.
-- [ ] **MEME-03**: User can see a red point or red sign over the currently identified supported model target.
+- [x] **MEME-01**: User can open a single-page website where the meme image experience is the primary screen.
+- [x] **MEME-02**: User can see the existing local meme/model assets rendered without dashboard, table, card-grid, or filter UI.
+- [x] **MEME-03**: User can see a red point or red sign over the currently identified supported model target.
 - [ ] **MEME-04**: User can view the meme layout on desktop and mobile without incoherent overlap between images, sign, and hover details.
 
 ### Live Model Data
@@ -36,7 +36,7 @@
 
 ### Performance and Simplicity
 
-- [ ] **PERF-01**: User sees the static meme assets render before or independently from live API success.
+- [x] **PERF-01**: User sees the static meme assets render before or independently from live API success.
 - [ ] **PERF-02**: User does not experience repeated polling, crawler activity, or extra benchmark/network requests in v1.
 - [ ] **PERF-03**: User receives a page that prioritizes small bundle size and direct rendering over rich features.
 
@@ -72,9 +72,9 @@ Which phases cover which requirements. Updated during roadmap creation.
 
 | Requirement | Phase | Status |
 |-------------|-------|--------|
-| MEME-01 | Phase 1 | Pending |
-| MEME-02 | Phase 1 | Pending |
-| MEME-03 | Phase 1 | Pending |
+| MEME-01 | Phase 1 | Complete |
+| MEME-02 | Phase 1 | Complete |
+| MEME-03 | Phase 1 | Complete |
 | MEME-04 | Phase 3 | Pending |
 | DATA-01 | Phase 2 | Pending |
 | DATA-02 | Phase 2 | Pending |
@@ -89,11 +89,12 @@ Which phases cover which requirements. Updated during roadmap creation.
 | HOVER-02 | Phase 3 | Pending |
 | HOVER-03 | Phase 3 | Pending |
 | HOVER-04 | Phase 3 | Pending |
-| PERF-01 | Phase 1 | Pending |
+| PERF-01 | Phase 1 | Complete |
 | PERF-02 | Phase 2 | Pending |
 | PERF-03 | Phase 3 | Pending |
 
 **Coverage:**
+
 - v1 requirements: 20 total
 - Mapped to phases: 20
 - Unmapped: 0

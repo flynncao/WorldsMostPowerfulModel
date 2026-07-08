@@ -1,16 +1,31 @@
+---
+gsd_state_version: 1.0
+milestone: v1.0
+milestone_name: milestone
+current_phase: 2 — OpenRouter Hype King
+status: planning
+last_updated: "2026-07-08T12:25:42.797Z"
+progress:
+  total_phases: 3
+  completed_phases: 1
+  total_plans: 3
+  completed_plans: 3
+  percent: 33
+---
+
 # Project State
 
 **Project:** Powerful Model Meme Tracker
 **Initialized:** 2026-07-08
-**Current Phase:** Phase 1 - Static Meme Replica
-**Status:** Ready to execute
+**Current Phase:** 2 — OpenRouter Hype King
+**Status:** Ready to plan
 
 ## Project Reference
 
 See: `.planning/PROJECT.md` (updated 2026-07-08)
 
 **Core value:** Users instantly see which major-lab AI model is currently the hype king, marked directly on the meme image with a red sign.
-**Current focus:** Build the static meme replica foundation before wiring live OpenRouter data.
+**Current focus:** Wire the OpenRouter winner lookup into the static meme replica and move the red sign onto the mapped provider target.
 
 ## Workflow Configuration
 
@@ -27,7 +42,7 @@ See: `.planning/PROJECT.md` (updated 2026-07-08)
 
 | Phase | Name | Status | Requirements |
 |-------|------|--------|--------------|
-| 1 | Static Meme Replica | Planned (3 plans) | 4 |
+| 1 | Static Meme Replica | Complete | 4 |
 | 2 | OpenRouter Hype King | Pending | 10 |
 | 3 | Hover Details and Visual Verification | Pending | 6 |
 
@@ -48,10 +63,14 @@ See: `.planning/PROJECT.md` (updated 2026-07-08)
 - `.planning/phases/01-static-meme-replica/01-02-PLAN.md`
 - `.planning/phases/01-static-meme-replica/01-03-PLAN.md`
 - `.planning/phases/01-static-meme-replica/SKELETON.md`
+- `.planning/phases/01-static-meme-replica/01-01-SUMMARY.md`
+- `.planning/phases/01-static-meme-replica/01-02-SUMMARY.md`
+- `.planning/phases/01-static-meme-replica/01-03-SUMMARY.md`
+- `.planning/phases/01-static-meme-replica/01-VERIFICATION.md`
 
 ## Next Action
 
-Run `$gsd-execute-phase 1` to build the static meme replica plans in order.
+Run `$gsd-plan-phase 2` to prepare the OpenRouter fetch and provider-mapping work.
 
 ---
 *State initialized: 2026-07-08*
