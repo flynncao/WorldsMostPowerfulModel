@@ -2,30 +2,30 @@
 gsd_state_version: 1.0
 milestone: v1.0
 milestone_name: milestone
-current_phase: 2 — OpenRouter Hype King
-status: planning
-last_updated: "2026-07-08T12:25:42.797Z"
+current_phase: complete
+status: complete
+last_updated: "2026-07-09T00:35:00+08:00"
 progress:
   total_phases: 3
-  completed_phases: 1
+  completed_phases: 3
   total_plans: 3
   completed_plans: 3
-  percent: 33
+  percent: 100
 ---
 
 # Project State
 
 **Project:** Powerful Model Meme Tracker
 **Initialized:** 2026-07-08
-**Current Phase:** 2 — OpenRouter Hype King
-**Status:** Ready to plan
+**Current Phase:** Complete
+**Status:** All roadmap phases complete
 
 ## Project Reference
 
 See: `.planning/PROJECT.md` (updated 2026-07-08)
 
 **Core value:** Users instantly see which major-lab AI model is currently the hype king, marked directly on the meme image with a red sign.
-**Current focus:** Wire the OpenRouter winner lookup into the static meme replica and move the red sign onto the mapped provider target.
+**Current focus:** v1 roadmap complete. The app now fetches the latest winner once, maps supported providers, and exposes winner hover details on the meme surface.
 
 ## Workflow Configuration
 
@@ -43,8 +43,8 @@ See: `.planning/PROJECT.md` (updated 2026-07-08)
 | Phase | Name | Status | Requirements |
 |-------|------|--------|--------------|
 | 1 | Static Meme Replica | Complete | 4 |
-| 2 | OpenRouter Hype King | Pending | 10 |
-| 3 | Hover Details and Visual Verification | Pending | 6 |
+| 2 | OpenRouter Hype King | Complete | 10 |
+| 3 | Hover Details and Visual Verification | Complete | 6 |
 
 ## Completed Artifacts
 
@@ -67,10 +67,14 @@ See: `.planning/PROJECT.md` (updated 2026-07-08)
 - `.planning/phases/01-static-meme-replica/01-02-SUMMARY.md`
 - `.planning/phases/01-static-meme-replica/01-03-SUMMARY.md`
 - `.planning/phases/01-static-meme-replica/01-VERIFICATION.md`
+- `.planning/phases/02-openrouter-hype-king/02-SUMMARY.md`
+- `.planning/phases/02-openrouter-hype-king/02-VERIFICATION.md`
+- `.planning/phases/03-hover-details-and-visual-verification/03-SUMMARY.md`
+- `.planning/phases/03-hover-details-and-visual-verification/03-VERIFICATION.md`
 
 ## Next Action
 
-Run `$gsd-plan-phase 2` to prepare the OpenRouter fetch and provider-mapping work.
+Run milestone audit or ship preparation against the completed v1 roadmap.
 
 ---
 *State initialized: 2026-07-08*

@@ -10,35 +10,35 @@
 - [x] **MEME-01**: User can open a single-page website where the meme image experience is the primary screen.
 - [x] **MEME-02**: User can see the existing local meme/model assets rendered without dashboard, table, card-grid, or filter UI.
 - [x] **MEME-03**: User can see a red point or red sign over the currently identified supported model target.
-- [ ] **MEME-04**: User can view the meme layout on desktop and mobile without incoherent overlap between images, sign, and hover details.
+- [x] **MEME-04**: User can view the meme layout on desktop and mobile without incoherent overlap between images, sign, and hover details.
 
 ### Live Model Data
 
-- [ ] **DATA-01**: User opening the page triggers exactly one fetch to `https://openrouter.ai/api/v1/models?sort=intelligence-high-to-low&model_authors=anthropic,openai,x-ai,google,deepseek,moonshotai,z-ai,tencent,xiaomi`.
-- [ ] **DATA-02**: User sees the first returned OpenRouter model treated as the current "hype king" / "most powerful model" for v1.
-- [ ] **DATA-03**: User still sees the meme image if the OpenRouter request fails, returns no models, or returns a winner that cannot be mapped to a local image.
+- [x] **DATA-01**: User opening the page triggers exactly one fetch to `https://openrouter.ai/api/v1/models?sort=intelligence-high-to-low&model_authors=anthropic,openai,x-ai,google,deepseek,moonshotai,z-ai,tencent,xiaomi`.
+- [x] **DATA-02**: User sees the first returned OpenRouter model treated as the current "hype king" / "most powerful model" for v1.
+- [x] **DATA-03**: User still sees the meme image if the OpenRouter request fails, returns no models, or returns a winner that cannot be mapped to a local image.
 
 ### Provider Mapping
 
-- [ ] **MAP-01**: User sees OpenRouter `anthropic/*` winners mapped to the `popular_models/claude.png` target.
-- [ ] **MAP-02**: User sees OpenRouter `openai/*` winners mapped to the `popular_models/chatgpt.png` target.
-- [ ] **MAP-03**: User sees OpenRouter `google/*` winners mapped to the `popular_models/gemini.png` target.
-- [ ] **MAP-04**: User sees OpenRouter `x-ai/*` winners mapped to the `popular_models/grok.png` target.
-- [ ] **MAP-05**: User sees OpenRouter `deepseek/*` winners mapped to the `popular_models/deepseek.png` target.
-- [ ] **MAP-06**: User sees a graceful unsupported state instead of a misplaced sign when the winner is from `moonshotai`, `z-ai`, `tencent`, `xiaomi`, or another unmapped provider.
+- [x] **MAP-01**: User sees OpenRouter `anthropic/*` winners mapped to the `popular_models/claude.png` target.
+- [x] **MAP-02**: User sees OpenRouter `openai/*` winners mapped to the `popular_models/chatgpt.png` target.
+- [x] **MAP-03**: User sees OpenRouter `google/*` winners mapped to the `popular_models/gemini.png` target.
+- [x] **MAP-04**: User sees OpenRouter `x-ai/*` winners mapped to the `popular_models/grok.png` target.
+- [x] **MAP-05**: User sees OpenRouter `deepseek/*` winners mapped to the `popular_models/deepseek.png` target.
+- [x] **MAP-06**: User sees a graceful unsupported state instead of a misplaced sign when the winner is from `moonshotai`, `z-ai`, `tencent`, `xiaomi`, or another unmapped provider.
 
 ### Hover Details
 
-- [ ] **HOVER-01**: User hovering or focusing the latest supported model target can see the winner's model name and id.
-- [ ] **HOVER-02**: User hovering or focusing the latest supported model target can see input modalities and output modalities when OpenRouter provides them.
-- [ ] **HOVER-03**: User hovering or focusing the latest supported model target can see prompt and completion pricing when OpenRouter provides it.
-- [ ] **HOVER-04**: User can inspect hover details without the tooltip covering the red sign or breaking the meme composition.
+- [x] **HOVER-01**: User hovering or focusing the latest supported model target can see the winner's model name and id.
+- [x] **HOVER-02**: User hovering or focusing the latest supported model target can see input modalities and output modalities when OpenRouter provides them.
+- [x] **HOVER-03**: User hovering or focusing the latest supported model target can see prompt and completion pricing when OpenRouter provides it.
+- [x] **HOVER-04**: User can inspect hover details without the tooltip covering the red sign or breaking the meme composition.
 
 ### Performance and Simplicity
 
 - [x] **PERF-01**: User sees the static meme assets render before or independently from live API success.
-- [ ] **PERF-02**: User does not experience repeated polling, crawler activity, or extra benchmark/network requests in v1.
-- [ ] **PERF-03**: User receives a page that prioritizes small bundle size and direct rendering over rich features.
+- [x] **PERF-02**: User does not experience repeated polling, crawler activity, or extra benchmark/network requests in v1.
+- [x] **PERF-03**: User receives a page that prioritizes small bundle size and direct rendering over rich features.
 
 ## v2 Requirements
 
@@ -75,23 +75,23 @@ Which phases cover which requirements. Updated during roadmap creation.
 | MEME-01 | Phase 1 | Complete |
 | MEME-02 | Phase 1 | Complete |
 | MEME-03 | Phase 1 | Complete |
-| MEME-04 | Phase 3 | Pending |
-| DATA-01 | Phase 2 | Pending |
-| DATA-02 | Phase 2 | Pending |
-| DATA-03 | Phase 2 | Pending |
-| MAP-01 | Phase 2 | Pending |
-| MAP-02 | Phase 2 | Pending |
-| MAP-03 | Phase 2 | Pending |
-| MAP-04 | Phase 2 | Pending |
-| MAP-05 | Phase 2 | Pending |
-| MAP-06 | Phase 2 | Pending |
-| HOVER-01 | Phase 3 | Pending |
-| HOVER-02 | Phase 3 | Pending |
-| HOVER-03 | Phase 3 | Pending |
-| HOVER-04 | Phase 3 | Pending |
+| MEME-04 | Phase 3 | Complete |
+| DATA-01 | Phase 2 | Complete |
+| DATA-02 | Phase 2 | Complete |
+| DATA-03 | Phase 2 | Complete |
+| MAP-01 | Phase 2 | Complete |
+| MAP-02 | Phase 2 | Complete |
+| MAP-03 | Phase 2 | Complete |
+| MAP-04 | Phase 2 | Complete |
+| MAP-05 | Phase 2 | Complete |
+| MAP-06 | Phase 2 | Complete |
+| HOVER-01 | Phase 3 | Complete |
+| HOVER-02 | Phase 3 | Complete |
+| HOVER-03 | Phase 3 | Complete |
+| HOVER-04 | Phase 3 | Complete |
 | PERF-01 | Phase 1 | Complete |
-| PERF-02 | Phase 2 | Pending |
-| PERF-03 | Phase 3 | Pending |
+| PERF-02 | Phase 2 | Complete |
+| PERF-03 | Phase 3 | Complete |
 
 **Coverage:**
 

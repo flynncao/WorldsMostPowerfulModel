@@ -13,8 +13,8 @@ This roadmap delivers the product as three vertical slices. The ordering keeps t
 | Phase | Name | Goal | Requirements |
 |-------|------|------|--------------|
 | 1 | Static Meme Replica | Complete on 2026-07-08. Rendered the local meme/model assets as a fast single-page experience with an initial red sign overlay foundation. | MEME-01, MEME-02, MEME-03, PERF-01 |
-| 2 | OpenRouter Hype King | Fetch the supplied OpenRouter endpoint once, select the first model, map supported providers, and handle unsupported/error states | DATA-01, DATA-02, DATA-03, MAP-01, MAP-02, MAP-03, MAP-04, MAP-05, MAP-06, PERF-02 |
-| 3 | Hover Details and Visual Verification | Add winner hover details and verify the meme/sign layout across desktop and mobile without dashboard creep | MEME-04, HOVER-01, HOVER-02, HOVER-03, HOVER-04, PERF-03 |
+| 2 | OpenRouter Hype King | Complete on 2026-07-09. Fetches the supplied OpenRouter endpoint once, maps the top returned model to a supported provider target, and hides the marker gracefully when unsupported. | DATA-01, DATA-02, DATA-03, MAP-01, MAP-02, MAP-03, MAP-04, MAP-05, MAP-06, PERF-02 |
+| 3 | Hover Details and Visual Verification | Complete on 2026-07-09. Adds winner-only hover details and verifies the final meme layout across desktop and mobile. | MEME-04, HOVER-01, HOVER-02, HOVER-03, HOVER-04, PERF-03 |
 
 ## Phases
 
@@ -43,6 +43,7 @@ This roadmap delivers the product as three vertical slices. The ordering keeps t
 **Mode:** mvp
 **UI hint:** yes
 **Requirements:** DATA-01, DATA-02, DATA-03, MAP-01, MAP-02, MAP-03, MAP-04, MAP-05, MAP-06, PERF-02
+**Status:** Complete on 2026-07-09
 
 **Success Criteria**:
 
@@ -63,6 +64,7 @@ This roadmap delivers the product as three vertical slices. The ordering keeps t
 **Mode:** mvp
 **UI hint:** yes
 **Requirements:** MEME-04, HOVER-01, HOVER-02, HOVER-03, HOVER-04, PERF-03
+**Status:** Complete on 2026-07-09
 
 **Success Criteria**:
 
@@ -84,23 +86,23 @@ This roadmap delivers the product as three vertical slices. The ordering keeps t
 | MEME-01 | Phase 1 | Pending |
 | MEME-02 | Phase 1 | Pending |
 | MEME-03 | Phase 1 | Pending |
-| MEME-04 | Phase 3 | Pending |
-| DATA-01 | Phase 2 | Pending |
-| DATA-02 | Phase 2 | Pending |
-| DATA-03 | Phase 2 | Pending |
-| MAP-01 | Phase 2 | Pending |
-| MAP-02 | Phase 2 | Pending |
-| MAP-03 | Phase 2 | Pending |
-| MAP-04 | Phase 2 | Pending |
-| MAP-05 | Phase 2 | Pending |
-| MAP-06 | Phase 2 | Pending |
-| HOVER-01 | Phase 3 | Pending |
-| HOVER-02 | Phase 3 | Pending |
-| HOVER-03 | Phase 3 | Pending |
-| HOVER-04 | Phase 3 | Pending |
+| MEME-04 | Phase 3 | Complete |
+| DATA-01 | Phase 2 | Complete |
+| DATA-02 | Phase 2 | Complete |
+| DATA-03 | Phase 2 | Complete |
+| MAP-01 | Phase 2 | Complete |
+| MAP-02 | Phase 2 | Complete |
+| MAP-03 | Phase 2 | Complete |
+| MAP-04 | Phase 2 | Complete |
+| MAP-05 | Phase 2 | Complete |
+| MAP-06 | Phase 2 | Complete |
+| HOVER-01 | Phase 3 | Complete |
+| HOVER-02 | Phase 3 | Complete |
+| HOVER-03 | Phase 3 | Complete |
+| HOVER-04 | Phase 3 | Complete |
 | PERF-01 | Phase 1 | Pending |
-| PERF-02 | Phase 2 | Pending |
-| PERF-03 | Phase 3 | Pending |
+| PERF-02 | Phase 2 | Complete |
+| PERF-03 | Phase 3 | Complete |
 
 **Coverage:** 20 / 20 v1 requirements mapped
 
