@@ -6,7 +6,7 @@ const sharedSubtitle = "Introducing the world's most powerful model";
 const endpoint =
   'https://openrouter.ai/api/v1/models?sort=intelligence-high-to-low&model_authors=anthropic,openai,x-ai,google,deepseek,moonshotai,z-ai,tencent,xiaomi';
 const arrowPaths = [
-  'M 305 138 C 375 84, 535 84, 635 145',
+  'M 500 138 C 375 84, 535 84, 635 145',
   'M 760 255 C 840 340, 848 500, 776 630',
   'M 690 802 C 590 854, 420 852, 310 790',
   'M 178 690 C 110 590, 112 420, 182 305',
