@@ -37,16 +37,16 @@ function pct(value: number): string {
   return `${(value * 100).toFixed(3)}%`;
 }
 
-function createModelMarkup(model: ModelKey, active = false): string {
+function createModelMarkup(model: ModelKey): string {
   const anchor = modelAnchors[model];
 
   return `
     <article
-      class="model-node model-node--${model}${active ? ' model-node--active' : ''}"
+      class="model-node model-node--${model}"
       data-model-key="${model}"
       style="--x:${pct(anchor.x)}; --y:${pct(anchor.y)}; --w:${pct(anchor.width)};"
-      tabindex="${active ? '0' : '-1'}"
-      aria-disabled="${active ? 'false' : 'true'}"
+      tabindex="-1"
+      aria-disabled="true"
     >
       <img
         class="model-layer model-layer--${model}"
