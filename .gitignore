@@ -1,2 +1,8 @@
 node_modules/
 dist/
+
+.agents
+.codex
+.claude
+.planning/research/.cache/
+.specify/
