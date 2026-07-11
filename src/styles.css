@@ -31,6 +31,12 @@ body {
   background: #ffffff;
 }
 
+.page-shell--editor {
+  grid-template-columns: minmax(0, 760px) minmax(260px, 320px);
+  align-items: start;
+  gap: 20px;
+}
+
 .meme-stage {
   width: min(100%, 760px);
 }
@@ -42,6 +48,11 @@ body {
   overflow: hidden;
   background: #ffffff;
   border: 1px solid #f1f1f1;
+}
+
+.meme-canvas--editor {
+  overflow: visible;
+  isolation: isolate;
 }
 
 .arrow-layer,
@@ -59,6 +70,11 @@ body {
   z-index: 0;
 }
 
+.meme-canvas--editor .arrow-layer {
+  z-index: 20;
+  overflow: visible;
+}
+
 .arrow-path {
   fill: none;
   stroke: #111111;
@@ -66,6 +82,145 @@ body {
   stroke-linecap: round;
   stroke-linejoin: round;
   opacity: 0.92;
+}
+
+.editor-layer {
+  pointer-events: auto;
+}
+
+.editor-guide {
+  stroke: #2563eb;
+  stroke-width: 2;
+  stroke-dasharray: 10 10;
+  opacity: 0.55;
+}
+
+.editor-handle {
+  fill: #ffffff;
+  stroke: #0f172a;
+  stroke-width: 3;
+  cursor: grab;
+}
+
+.editor-handle:hover {
+  stroke: #1d4ed8;
+}
+
+.editor-handle--control {
+  fill: #dbeafe;
+}
+
+.editor-handle--anchor {
+  fill: #fee2e2;
+}
+
+.editor-handle--active {
+  stroke: #dc2626;
+  stroke-width: 4;
+}
+
+.meme-canvas--editor .arrow-path {
+  stroke: #0f172a;
+  stroke-width: 8;
+  opacity: 1;
+  filter: drop-shadow(0 2px 0 rgba(255, 255, 255, 0.9))
+    drop-shadow(0 0 10px rgba(37, 99, 235, 0.18));
+}
+
+.meme-canvas--editor .editor-guide {
+  stroke-width: 3;
+  opacity: 0.9;
+}
+
+.meme-canvas--editor .editor-handle {
+  stroke-width: 4;
+}
+
+.meme-canvas--editor .editor-handle--control {
+  fill: #bfdbfe;
+}
+
+.meme-canvas--editor .editor-handle--anchor {
+  fill: #fecaca;
+}
+
+.editor-panel {
+  position: sticky;
+  top: 16px;
+  align-self: start;
+  display: grid;
+  gap: 12px;
+  padding: 16px;
+  border: 1px solid #111111;
+  background: #fffdf8;
+  box-shadow: 0 16px 32px rgba(15, 23, 42, 0.08);
+}
+
+.editor-panel__section {
+  display: grid;
+  gap: 6px;
+}
+
+.editor-panel__title {
+  font-size: 18px;
+  line-height: 1.2;
+}
+
+.editor-panel__label {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: #475569;
+}
+
+.editor-panel__copy,
+.editor-panel__status {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.4;
+}
+
+.editor-panel__select,
+.editor-panel__button {
+  font: inherit;
+}
+
+.editor-panel__select {
+  width: 100%;
+  padding: 8px 10px;
+  border: 1px solid #111111;
+  background: #ffffff;
+}
+
+.editor-panel__coords {
+  margin: 0;
+  padding: 10px 12px;
+  min-height: 110px;
+  border: 1px solid #d4d4d8;
+  background: #ffffff;
+  font-family: Consolas, Monaco, monospace;
+  font-size: 12px;
+  line-height: 1.45;
+  white-space: pre-wrap;
+}
+
+.editor-panel__actions {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.editor-panel__button {
+  padding: 10px 12px;
+  border: 1px solid #111111;
+  background: #ffffff;
+  cursor: pointer;
+}
+
+.editor-panel__button:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
 }
 
 .model-node,
@@ -85,6 +240,29 @@ body {
   text-align: center;
   z-index: 2;
   outline: none;
+}
+
+.meme-canvas--editor .model-node,
+.meme-canvas--editor .marker,
+.meme-canvas--editor .winner-tooltip {
+  pointer-events: none;
+  user-select: none;
+}
+
+.meme-canvas--editor .model-node {
+  opacity: 0.24;
+  filter: grayscale(1);
+  z-index: 1;
+}
+
+.meme-canvas--editor .model-copy {
+  opacity: 0.18;
+}
+
+.meme-canvas--editor .marker,
+.meme-canvas--editor .winner-tooltip {
+  opacity: 0.08;
+  z-index: 1;
 }
 
 .model-layer {
@@ -213,8 +391,21 @@ body {
     padding: 8px;
   }
 
+  .page-shell--editor {
+    grid-template-columns: 1fr;
+    gap: 12px;
+  }
+
   .meme-stage {
     width: min(100%, 640px);
+  }
+
+  .editor-panel {
+    position: static;
+  }
+
+  .editor-panel__actions {
+    grid-template-columns: 1fr;
   }
 
   .model-node {
