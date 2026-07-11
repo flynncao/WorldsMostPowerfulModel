@@ -3,6 +3,7 @@ import path from 'node:path';
 import { defineConfig, type Plugin } from 'vite';
 
 const arrowConfigPath = path.resolve(__dirname, 'src/config/arrow-paths.json');
+const modelLayoutPath = path.resolve(__dirname, 'src/config/model-layout.json');
 
 type Point = {
   x: number;
@@ -16,6 +17,14 @@ type ArrowCurve = {
   control2: Point;
   end: Point;
 };
+
+type ModelLayout = {
+  x: number;
+  y: number;
+  width: number;
+};
+
+type ModelLayoutMap = Record<string, ModelLayout>;
 
 function isPoint(value: unknown): value is Point {
   if (!value || typeof value !== 'object') {
@@ -41,6 +50,30 @@ function isArrowCurve(value: unknown): value is ArrowCurve {
   );
 }
 
+function isModelLayout(value: unknown): value is ModelLayout {
+  if (!value || typeof value !== 'object') {
+    return false;
+  }
+
+  const candidate = value as Record<string, unknown>;
+  return (
+    typeof candidate.x === 'number' &&
+    typeof candidate.y === 'number' &&
+    typeof candidate.width === 'number'
+  );
+}
+
+function isModelLayoutMap(value: unknown): value is ModelLayoutMap {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) {
+    return false;
+  }
+
+  const candidate = value as Record<string, unknown>;
+  return ['chatgpt', 'grok', 'deepseek', 'gemini', 'claude'].every((model) =>
+    isModelLayout(candidate[model]),
+  );
+}
+
 function arrowEditorSavePlugin(): Plugin {
   return {
     name: 'arrow-editor-save',
@@ -59,7 +92,7 @@ async function editorSaveHandler(
   },
   next: () => void,
 ): Promise<void> {
-  if (req.url !== '/__editor/save-arrow-config') {
+  if (req.url !== '/__editor/save-layout-config' && req.url !== '/__editor/save-arrow-config') {
     next();
     return;
   }
@@ -74,12 +107,23 @@ async function editorSaveHandler(
 
   try {
     const body = await readRequestBody(req);
-    const payload = JSON.parse(body) as { curves?: unknown };
+    const payload = JSON.parse(body) as { curves?: unknown; modelLayout?: unknown };
     if (!Array.isArray(payload.curves) || !payload.curves.every(isArrowCurve)) {
       throw new Error('Invalid arrow curve payload.');
     }
 
+    if (req.url === '/__editor/save-layout-config' && !isModelLayoutMap(payload.modelLayout)) {
+      throw new Error('Invalid model layout payload.');
+    }
+
     await writeFile(`${arrowConfigPath}`, `${JSON.stringify(payload.curves, null, 2)}\n`, 'utf8');
+    if (req.url === '/__editor/save-layout-config') {
+      await writeFile(
+        `${modelLayoutPath}`,
+        `${JSON.stringify(payload.modelLayout, null, 2)}\n`,
+        'utf8',
+      );
+    }
     res.statusCode = 200;
     res.end(JSON.stringify({ ok: true }));
   } catch (error) {

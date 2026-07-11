@@ -1,5 +1,11 @@
 import { canvas } from './config/canvas';
-import { modelAnchors, type ModelKey } from './config/anchors';
+import {
+  defaultModelLayout,
+  modelAnchors,
+  type ModelKey,
+  type ModelLayout,
+  type ModelLayoutMap,
+} from './config/anchors';
 import {
   arrowPointKeys,
   buildArrowPath,
@@ -22,7 +28,8 @@ const providerMap: Record<string, ModelKey> = {
   deepseek: 'deepseek',
 };
 const viewBoxSize = 1000;
-const editorSaveEndpoint = '/__editor/save-arrow-config';
+const editorSaveEndpoint = '/__editor/save-layout-config';
+const modelLayoutKeys = ['x', 'y', 'width'] as const;
 
 type OpenRouterModel = {
   id: string;
@@ -38,11 +45,15 @@ type OpenRouterModel = {
 };
 
 type EditorState = {
+  mode: 'arrows' | 'models';
   curves: ArrowCurve[];
+  modelLayout: ModelLayoutMap;
   selectedArrowId: string;
   selectedPointKey: ArrowPointKey;
+  selectedModelKey: ModelKey;
   draggingPointKey?: ArrowPointKey;
   draggingArrowId?: string;
+  draggingModelKey?: ModelKey;
 };
 
 function pct(value: number): string {
@@ -53,14 +64,35 @@ function clampCoordinate(value: number): number {
   return Math.max(0, Math.min(viewBoxSize, Math.round(value)));
 }
 
-function createModelMarkup(model: ModelKey): string {
+function clampUnit(value: number): number {
+  return Math.max(0.02, Math.min(0.98, Number(value.toFixed(4))));
+}
+
+function clampModelWidth(value: number): number {
+  return Math.max(0.16, Math.min(0.48, Number(value.toFixed(4))));
+}
+
+function cloneModelLayout(layout: ModelLayoutMap): ModelLayoutMap {
+  return modelOrder.reduce((nextLayout, model) => {
+    const source = layout[model];
+    nextLayout[model] = {
+      x: source.x,
+      y: source.y,
+      width: source.width,
+    };
+    return nextLayout;
+  }, {} as ModelLayoutMap);
+}
+
+function createModelMarkup(model: ModelKey, layout = defaultModelLayout): string {
   const anchor = modelAnchors[model];
+  const position = layout[model];
 
   return `
     <article
       class="model-node model-node--${model}"
       data-model-key="${model}"
-      style="--x:${pct(anchor.x)}; --y:${pct(anchor.y)}; --w:${pct(anchor.width)};"
+      style="--x:${pct(position.x)}; --y:${pct(position.y)}; --w:${pct(position.width)};"
       tabindex="-1"
       aria-disabled="true"
     >
@@ -80,7 +112,9 @@ function createArrowMarkup(curves: ArrowCurve[]): string {
   return curves
     .map(
       (curve) =>
-        `<path class="arrow-path" data-arrow-path="${curve.id}" d="${buildArrowPath(curve)}" marker-end="url(#arrowhead)" />`,
+        `<g class="arrow-group" data-arrow-group="${curve.id}">
+          <path class="arrow-path" data-arrow-path="${curve.id}" d="${buildArrowPath(curve)}" marker-end="url(#arrowhead)" />
+        </g>`,
     )
     .join('');
 }
@@ -89,9 +123,15 @@ function createEditorPanelMarkup(curves: ArrowCurve[]): string {
   return `
     <aside class="editor-panel" data-editor-panel>
       <div class="editor-panel__section">
-        <strong class="editor-panel__title">Arrow editor</strong>
-        <p class="editor-panel__copy">Drag circles or use arrow keys. Hold Shift for larger steps.</p>
+        <strong class="editor-panel__title">Layout editor</strong>
       </div>
+      <label class="editor-panel__section">
+        <span class="editor-panel__label">Mode</span>
+        <select class="editor-panel__select" data-editor-mode>
+          <option value="arrows">Arrows</option>
+          <option value="models">Models</option>
+        </select>
+      </label>
       <label class="editor-panel__section">
         <span class="editor-panel__label">Arrow</span>
         <select class="editor-panel__select" data-editor-arrow-select>
@@ -100,8 +140,20 @@ function createEditorPanelMarkup(curves: ArrowCurve[]): string {
             .join('')}
         </select>
       </label>
+      <label class="editor-panel__section" data-editor-model-tools>
+        <span class="editor-panel__label">Model group</span>
+        <select class="editor-panel__select" data-editor-model-select>
+          ${modelOrder
+            .map((model) => `<option value="${model}">${model}</option>`)
+            .join('')}
+        </select>
+      </label>
+      <label class="editor-panel__section" data-editor-model-tools>
+        <span class="editor-panel__label">Model width</span>
+        <input class="editor-panel__range" type="range" min="0.16" max="0.48" step="0.005" data-editor-model-width />
+      </label>
       <div class="editor-panel__section">
-        <span class="editor-panel__label">Selected handle</span>
+        <span class="editor-panel__label">Selected</span>
         <p class="editor-panel__copy" data-editor-selection></p>
       </div>
       <pre class="editor-panel__coords" data-editor-coords></pre>
@@ -275,10 +327,13 @@ function updateCurvePoint(
   };
 }
 
-function setupArrowEditor(root: HTMLDivElement): void {
+function setupLayoutEditor(root: HTMLDivElement): void {
   const svg = root.querySelector<SVGSVGElement>('.arrow-layer');
   const editorLayer = root.querySelector<SVGGElement>('[data-editor-layer]');
+  const modeSelect = root.querySelector<HTMLSelectElement>('[data-editor-mode]');
   const arrowSelect = root.querySelector<HTMLSelectElement>('[data-editor-arrow-select]');
+  const modelSelect = root.querySelector<HTMLSelectElement>('[data-editor-model-select]');
+  const modelWidth = root.querySelector<HTMLInputElement>('[data-editor-model-width]');
   const selection = root.querySelector<HTMLElement>('[data-editor-selection]');
   const coords = root.querySelector<HTMLElement>('[data-editor-coords]');
   const status = root.querySelector<HTMLElement>('[data-editor-status]');
@@ -289,7 +344,10 @@ function setupArrowEditor(root: HTMLDivElement): void {
   if (
     !svg ||
     !editorLayer ||
+    !modeSelect ||
     !arrowSelect ||
+    !modelSelect ||
+    !modelWidth ||
     !selection ||
     !coords ||
     !status ||
@@ -302,7 +360,10 @@ function setupArrowEditor(root: HTMLDivElement): void {
 
   const svgElement = svg;
   const editorLayerElement = editorLayer;
+  const modeSelectElement = modeSelect;
   const arrowSelectElement = arrowSelect;
+  const modelSelectElement = modelSelect;
+  const modelWidthElement = modelWidth;
   const selectionElement = selection;
   const coordsElement = coords;
   const statusElement = status;
@@ -311,82 +372,147 @@ function setupArrowEditor(root: HTMLDivElement): void {
   const resetButtonElement = resetButton;
 
   const initialCurves = cloneArrowCurves(defaultArrowCurves);
+  const initialModelLayout = cloneModelLayout(defaultModelLayout);
   const state: EditorState = {
+    mode: 'arrows',
     curves: cloneArrowCurves(initialCurves),
+    modelLayout: cloneModelLayout(initialModelLayout),
     selectedArrowId: initialCurves[0]?.id ?? '',
     selectedPointKey: 'control1',
+    selectedModelKey: modelOrder[0],
   };
 
   function setStatus(message: string): void {
     statusElement.textContent = message;
   }
 
-  function renderEditorLayer(): void {
-    editorLayerElement.innerHTML = state.curves
-      .map((curve) => {
-        const isSelectedCurve = curve.id === state.selectedArrowId;
-        return `
-          <g class="editor-curve${isSelectedCurve ? ' editor-curve--selected' : ''}" data-editor-arrow="${curve.id}">
-            <line
-              class="editor-guide"
-              x1="${curve.start.x}"
-              y1="${curve.start.y}"
-              x2="${curve.control1.x}"
-              y2="${curve.control1.y}"
-            />
-            <line
-              class="editor-guide"
-              x1="${curve.end.x}"
-              y1="${curve.end.y}"
-              x2="${curve.control2.x}"
-              y2="${curve.control2.y}"
-            />
-            ${arrowPointKeys
-              .map((pointKey) => {
-                const point = curve[pointKey];
-                const isSelectedHandle =
-                  isSelectedCurve && pointKey === state.selectedPointKey;
-                const modifierClass = pointKey.startsWith('control')
-                  ? ' editor-handle--control'
-                  : ' editor-handle--anchor';
-                return `
-                  <circle
-                    class="editor-handle${modifierClass}${isSelectedHandle ? ' editor-handle--active' : ''}"
-                    data-arrow-id="${curve.id}"
-                    data-point-key="${pointKey}"
-                    cx="${point.x}"
-                    cy="${point.y}"
-                    r="${pointKey.startsWith('control') ? 14 : 12}"
-                    tabindex="0"
-                  />
-                `;
-              })
-              .join('')}
-          </g>
-        `;
-      })
-      .join('');
-
+  function updateArrowElements(): void {
     state.curves.forEach((curve) => {
       const path = root.querySelector<SVGPathElement>(`[data-arrow-path="${curve.id}"]`);
       path?.setAttribute('d', buildArrowPath(curve));
     });
+  }
 
+  function updateModelElements(): void {
+    modelOrder.forEach((model) => {
+      const node = root.querySelector<HTMLElement>(`[data-model-key="${model}"]`);
+      const layout = state.modelLayout[model];
+      node?.style.setProperty('--x', pct(layout.x));
+      node?.style.setProperty('--y', pct(layout.y));
+      node?.style.setProperty('--w', pct(layout.width));
+    });
+  }
+
+  function setModelLayout(model: ModelKey, layout: Partial<ModelLayout>): void {
+    const current = state.modelLayout[model];
+    state.modelLayout[model] = {
+      x: layout.x === undefined ? current.x : clampUnit(layout.x),
+      y: layout.y === undefined ? current.y : clampUnit(layout.y),
+      width: layout.width === undefined ? current.width : clampModelWidth(layout.width),
+    };
+    updateModelElements();
+  }
+
+  function renderEditorLayer(): void {
+    editorLayerElement.innerHTML =
+      state.mode === 'arrows'
+        ? state.curves
+            .map((curve) => {
+              const isSelectedCurve = curve.id === state.selectedArrowId;
+              return `
+                <g class="editor-curve${isSelectedCurve ? ' editor-curve--selected' : ''}" data-editor-arrow="${curve.id}">
+                  <line class="editor-guide" x1="${curve.start.x}" y1="${curve.start.y}" x2="${curve.control1.x}" y2="${curve.control1.y}" />
+                  <line class="editor-guide" x1="${curve.end.x}" y1="${curve.end.y}" x2="${curve.control2.x}" y2="${curve.control2.y}" />
+                  ${arrowPointKeys
+                    .map((pointKey) => {
+                      const point = curve[pointKey];
+                      const isSelectedHandle =
+                        isSelectedCurve && pointKey === state.selectedPointKey;
+                      const modifierClass = pointKey.startsWith('control')
+                        ? ' editor-handle--control'
+                        : ' editor-handle--anchor';
+                      return `
+                        <circle
+                          class="editor-handle${modifierClass}${isSelectedHandle ? ' editor-handle--active' : ''}"
+                          data-arrow-id="${curve.id}"
+                          data-point-key="${pointKey}"
+                          cx="${point.x}"
+                          cy="${point.y}"
+                          r="${pointKey.startsWith('control') ? 14 : 12}"
+                          tabindex="0"
+                        />
+                      `;
+                    })
+                    .join('')}
+                </g>
+              `;
+            })
+            .join('')
+        : modelOrder
+            .map((model) => {
+              const layout = state.modelLayout[model];
+              const x = layout.x * viewBoxSize;
+              const y = layout.y * viewBoxSize;
+              const width = layout.width * viewBoxSize;
+              const height = width * 0.82;
+              const isSelected = model === state.selectedModelKey;
+              return `
+                <g class="editor-model${isSelected ? ' editor-model--selected' : ''}" data-editor-model="${model}">
+                  <rect
+                    class="editor-model-box"
+                    x="${(x - width / 2).toFixed(1)}"
+                    y="${(y - height / 2).toFixed(1)}"
+                    width="${width.toFixed(1)}"
+                    height="${height.toFixed(1)}"
+                  />
+                  <circle
+                    class="editor-model-handle${isSelected ? ' editor-model-handle--active' : ''}"
+                    data-model-drag-key="${model}"
+                    cx="${x.toFixed(1)}"
+                    cy="${y.toFixed(1)}"
+                    r="18"
+                    tabindex="0"
+                  />
+                </g>
+              `;
+            })
+            .join('');
+
+    updateArrowElements();
+    updateModelElements();
+    modeSelectElement.value = state.mode;
     arrowSelectElement.value = state.selectedArrowId;
+    modelSelectElement.value = state.selectedModelKey;
+    modelWidthElement.value = String(state.modelLayout[state.selectedModelKey].width);
+    root
+      .querySelectorAll<HTMLElement>('[data-editor-model-tools]')
+      .forEach((tool) => {
+        tool.hidden = state.mode !== 'models';
+      });
+
     const selectedCurve = findCurve(state, state.selectedArrowId);
     const selectedPoint = selectedCurve?.[state.selectedPointKey];
-    selectionElement.textContent = `${state.selectedArrowId} / ${state.selectedPointKey}`;
-    coordsElement.textContent = selectedCurve
-      ? arrowPointKeys
-          .map((pointKey) => {
-            const point = selectedCurve[pointKey];
-            const marker = pointKey === state.selectedPointKey ? '>' : ' ';
-            return `${marker} ${pointKey}: x=${point.x}, y=${point.y}`;
-          })
-          .join('\n')
-      : 'No arrow selected.';
+    const selectedLayout = state.modelLayout[state.selectedModelKey];
+    selectionElement.textContent =
+      state.mode === 'arrows'
+        ? `${state.selectedArrowId} / ${state.selectedPointKey}`
+        : `${state.selectedModelKey} group`;
+    coordsElement.textContent =
+      state.mode === 'arrows'
+        ? selectedCurve
+          ? arrowPointKeys
+              .map((pointKey) => {
+                const point = selectedCurve[pointKey];
+                const marker = pointKey === state.selectedPointKey ? '>' : ' ';
+                return `${marker} ${pointKey}: x=${point.x}, y=${point.y}`;
+              })
+              .join('\n')
+          : 'No arrow selected.'
+        : modelLayoutKeys
+            .map((key) => `${key}: ${selectedLayout[key].toFixed(4)}`)
+            .join('\n');
 
-    if (!selectedPoint) {
+    if (state.mode === 'arrows' && !selectedPoint) {
       setStatus('Select a handle to start editing.');
     }
   }
@@ -394,6 +520,12 @@ function setupArrowEditor(root: HTMLDivElement): void {
   function selectHandle(arrowId: string, pointKey: ArrowPointKey): void {
     state.selectedArrowId = arrowId;
     state.selectedPointKey = pointKey;
+    renderEditorLayer();
+  }
+
+  function selectModel(model: ModelKey): void {
+    state.selectedModelKey = model;
+    state.mode = 'models';
     renderEditorLayer();
   }
 
@@ -411,13 +543,63 @@ function setupArrowEditor(root: HTMLDivElement): void {
     renderEditorLayer();
   }
 
+  function updateDraggedModel(clientX: number, clientY: number): void {
+    if (!state.draggingModelKey) {
+      return;
+    }
+
+    const point = toSvgPoint(svgElement, clientX, clientY);
+    setModelLayout(state.draggingModelKey, {
+      x: point.x / viewBoxSize,
+      y: point.y / viewBoxSize,
+    });
+    renderEditorLayer();
+  }
+
+  modeSelectElement.addEventListener('change', () => {
+    state.mode = modeSelectElement.value === 'models' ? 'models' : 'arrows';
+    renderEditorLayer();
+    setStatus(`Switched to ${state.mode} mode.`);
+  });
+
   arrowSelectElement.addEventListener('change', () => {
+    state.mode = 'arrows';
     state.selectedArrowId = arrowSelectElement.value;
     renderEditorLayer();
     setStatus(`Selected ${state.selectedArrowId}.`);
   });
 
+  modelSelectElement.addEventListener('change', () => {
+    selectModel(modelSelectElement.value as ModelKey);
+    setStatus(`Selected ${state.selectedModelKey}.`);
+  });
+
+  modelWidthElement.addEventListener('input', () => {
+    setModelLayout(state.selectedModelKey, {
+      width: Number(modelWidthElement.value),
+    });
+    renderEditorLayer();
+    setStatus(`Resized ${state.selectedModelKey}.`);
+  });
+
   editorLayerElement.addEventListener('pointerdown', (event) => {
+    const modelHandle = (event.target as Element).closest<SVGCircleElement>(
+      '[data-model-drag-key]',
+    );
+    if (modelHandle) {
+      const model = modelHandle.dataset.modelDragKey as ModelKey | undefined;
+      if (!model) {
+        return;
+      }
+
+      event.preventDefault();
+      state.draggingModelKey = model;
+      selectModel(model);
+      updateDraggedModel(event.clientX, event.clientY);
+      modelHandle.setPointerCapture(event.pointerId);
+      return;
+    }
+
     const handle = (event.target as Element).closest<SVGCircleElement>('[data-point-key]');
     if (!handle) {
       return;
@@ -430,6 +612,7 @@ function setupArrowEditor(root: HTMLDivElement): void {
     }
 
     event.preventDefault();
+    state.mode = 'arrows';
     state.draggingArrowId = arrowId;
     state.draggingPointKey = pointKey;
     selectHandle(arrowId, pointKey);
@@ -438,6 +621,12 @@ function setupArrowEditor(root: HTMLDivElement): void {
   });
 
   editorLayerElement.addEventListener('pointermove', (event) => {
+    if (state.draggingModelKey) {
+      event.preventDefault();
+      updateDraggedModel(event.clientX, event.clientY);
+      return;
+    }
+
     if (!state.draggingArrowId || !state.draggingPointKey) {
       return;
     }
@@ -447,6 +636,12 @@ function setupArrowEditor(root: HTMLDivElement): void {
   });
 
   editorLayerElement.addEventListener('pointerup', () => {
+    if (state.draggingModelKey) {
+      setStatus(`Moved ${state.draggingModelKey}.`);
+      state.draggingModelKey = undefined;
+      return;
+    }
+
     if (!state.draggingArrowId || !state.draggingPointKey) {
       return;
     }
@@ -457,6 +652,17 @@ function setupArrowEditor(root: HTMLDivElement): void {
   });
 
   editorLayerElement.addEventListener('click', (event) => {
+    const modelHandle = (event.target as Element).closest<SVGCircleElement>(
+      '[data-model-drag-key]',
+    );
+    if (modelHandle) {
+      const model = modelHandle.dataset.modelDragKey as ModelKey | undefined;
+      if (model) {
+        selectModel(model);
+      }
+      return;
+    }
+
     const handle = (event.target as Element).closest<SVGCircleElement>('[data-point-key]');
     if (!handle) {
       return;
@@ -498,11 +704,22 @@ function setupArrowEditor(root: HTMLDivElement): void {
     }
 
     const curve = findCurve(state, state.selectedArrowId);
+    event.preventDefault();
+    if (state.mode === 'models') {
+      const layout = state.modelLayout[state.selectedModelKey];
+      setModelLayout(state.selectedModelKey, {
+        x: layout.x + delta.x / viewBoxSize,
+        y: layout.y + delta.y / viewBoxSize,
+      });
+      renderEditorLayer();
+      setStatus(`Nudged ${state.selectedModelKey}.`);
+      return;
+    }
+
     if (!curve) {
       return;
     }
 
-    event.preventDefault();
     updateCurvePoint(state, curve.id, state.selectedPointKey, {
       x: curve[state.selectedPointKey].x + delta.x,
       y: curve[state.selectedPointKey].y + delta.y,
@@ -512,7 +729,14 @@ function setupArrowEditor(root: HTMLDivElement): void {
   });
 
   copyButtonElement.addEventListener('click', async () => {
-    const json = `${JSON.stringify(state.curves, null, 2)}\n`;
+    const json = `${JSON.stringify(
+      {
+        curves: state.curves,
+        modelLayout: state.modelLayout,
+      },
+      null,
+      2,
+    )}\n`;
 
     try {
       await navigator.clipboard.writeText(json);
@@ -524,8 +748,10 @@ function setupArrowEditor(root: HTMLDivElement): void {
 
   resetButtonElement.addEventListener('click', () => {
     state.curves = cloneArrowCurves(initialCurves);
+    state.modelLayout = cloneModelLayout(initialModelLayout);
     state.selectedArrowId = state.curves[0]?.id ?? '';
     state.selectedPointKey = 'control1';
+    state.selectedModelKey = modelOrder[0];
     renderEditorLayer();
     setStatus('Reset editor state to file values.');
   });
@@ -537,13 +763,16 @@ function setupArrowEditor(root: HTMLDivElement): void {
     }
 
     saveButtonElement.disabled = true;
-    setStatus('Saving arrow config...');
+    setStatus('Saving layout config...');
 
     try {
       const response = await fetch(editorSaveEndpoint, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ curves: state.curves }),
+        body: JSON.stringify({
+          curves: state.curves,
+          modelLayout: state.modelLayout,
+        }),
       });
 
       const payload = (await response.json()) as { ok?: boolean; error?: string };
@@ -551,7 +780,7 @@ function setupArrowEditor(root: HTMLDivElement): void {
         throw new Error(payload.error ?? 'Save failed.');
       }
 
-      setStatus('Saved src/config/arrow-paths.json.');
+      setStatus('Saved arrow and model layout JSON.');
     } catch (error) {
       setStatus(error instanceof Error ? error.message : 'Save failed.');
     } finally {
@@ -562,7 +791,7 @@ function setupArrowEditor(root: HTMLDivElement): void {
   renderEditorLayer();
   setStatus(
     import.meta.env.DEV
-      ? 'Editor ready. Save writes into src/config/arrow-paths.json.'
+      ? 'Editor ready. Save writes layout JSON files.'
       : 'Editor ready. Save is disabled outside local dev.',
   );
 }
@@ -579,15 +808,15 @@ export function renderApp(root: HTMLDivElement): void {
               <marker
                 id="arrowhead"
                 viewBox="0 0 24 24"
-                markerWidth="4.5"
-                markerHeight="4.5"
-                refX="19"
+                markerWidth="4.8"
+                markerHeight="4.8"
+                refX="18"
                 refY="12"
                 orient="auto"
                 markerUnits="strokeWidth"
               >
                 <path
-                  d="M 2 2 L 22 12 L 2 22 C 7.5 16.5 7.5 7.5 2 2 Z"
+                  d="M 3 3 L 22 12 L 3 21 C 8 15.5 8 8.5 3 3 Z"
                   fill="#111111"
                 />
               </marker>
@@ -614,7 +843,7 @@ export function renderApp(root: HTMLDivElement): void {
   `;
 
   if (editorMode) {
-    setupArrowEditor(root);
+    setupLayoutEditor(root);
   }
 
   void hydrateWinner(root);

@@ -71,10 +71,18 @@ body {
   overflow: visible;
 }
 
+.meme-canvas--editor .arrow-layer {
+  pointer-events: auto;
+}
+
+.arrow-group {
+  pointer-events: none;
+}
+
 .arrow-path {
   fill: none;
   stroke: #111111;
-  stroke-width: 9;
+  stroke-width: 12;
   stroke-linecap: round;
   stroke-linejoin: round;
   opacity: 1;
@@ -115,9 +123,29 @@ body {
   stroke-width: 4;
 }
 
+.editor-model-box {
+  fill: rgba(239, 68, 68, 0.07);
+  stroke: #ef4444;
+  stroke-width: 3;
+  stroke-dasharray: 14 10;
+  pointer-events: none;
+}
+
+.editor-model-handle {
+  fill: #ffffff;
+  stroke: #ef4444;
+  stroke-width: 4;
+  cursor: grab;
+}
+
+.editor-model-handle--active {
+  fill: #fee2e2;
+  stroke-width: 5;
+}
+
 .meme-canvas--editor .arrow-path {
   stroke: #0f172a;
-  stroke-width: 10;
+  stroke-width: 13;
   opacity: 1;
   filter: drop-shadow(0 2px 0 rgba(255, 255, 255, 0.9))
     drop-shadow(0 0 10px rgba(37, 99, 235, 0.18));
@@ -178,6 +206,7 @@ body {
 }
 
 .editor-panel__select,
+.editor-panel__range,
 .editor-panel__button {
   font: inherit;
 }
@@ -187,6 +216,10 @@ body {
   padding: 8px 10px;
   border: 1px solid #111111;
   background: #ffffff;
+}
+
+.editor-panel__range {
+  width: 100%;
 }
 
 .editor-panel__coords {
@@ -430,7 +463,7 @@ body {
   }
 
   .arrow-path {
-    stroke-width: 8;
+    stroke-width: 10;
   }
 
   .model-node {

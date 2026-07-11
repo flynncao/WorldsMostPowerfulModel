@@ -1,3 +1,5 @@
+import modelLayoutConfig from './model-layout.json';
+
 type ModelAnchor = {
   x: number;
   y: number;
@@ -14,68 +16,68 @@ type ModelAnchor = {
 
 export type ModelKey = 'chatgpt' | 'grok' | 'deepseek' | 'gemini' | 'claude';
 
+export type ModelLayout = {
+  x: number;
+  y: number;
+  width: number;
+};
+
+export type ModelLayoutMap = Record<ModelKey, ModelLayout>;
+
+export const defaultModelLayout = modelLayoutConfig as ModelLayoutMap;
+
+const sharedMarker = {
+  markerX: 0.375,
+  markerY: 0.63,
+};
+
 export const modelAnchors: Record<ModelKey, ModelAnchor> = {
   chatgpt: {
-    x: 0.5,
-    y: 0.118,
-    width: 0.34,
+    ...defaultModelLayout.chatgpt,
     assetPath: '/popular_models/chatgpt.png',
     alt: 'ChatGPT logo',
     title: 'ChatGPT',
-    markerX: 0.375,
-    markerY: 0.63,
+    ...sharedMarker,
     tooltipX: 0.49,
     tooltipY: 0.31,
     tooltipAlign: 'center',
   },
   grok: {
-    x: 0.19,
-    y: 0.405,
-    width: 0.315,
+    ...defaultModelLayout.grok,
     assetPath: '/popular_models/grok.png',
     alt: 'Grok logo',
     title: 'Grok',
-    markerX: 0.375,
-    markerY: 0.63,
+    ...sharedMarker,
     tooltipX: 0.29,
     tooltipY: 0.365,
     tooltipAlign: 'left',
   },
   deepseek: {
-    x: 0.8,
-    y: 0.405,
-    width: 0.275,
+    ...defaultModelLayout.deepseek,
     assetPath: '/popular_models/deepseek.png',
     alt: 'DeepSeek logo',
     title: 'DeepSeek',
-    markerX: 0.375,
-    markerY: 0.63,
+    ...sharedMarker,
     tooltipX: 0.71,
     tooltipY: 0.365,
     tooltipAlign: 'right',
   },
   gemini: {
-    x: 0.245,
-    y: 0.805,
-    width: 0.37,
+    ...defaultModelLayout.gemini,
     assetPath: '/popular_models/gemini.png',
     alt: 'Gemini logo',
     title: 'Gemini',
-    markerX: 0.375,
-    markerY: 0.63,
+    ...sharedMarker,
     tooltipX: 0.32,
     tooltipY: 0.74,
     tooltipAlign: 'left',
   },
   claude: {
-    x: 0.755,
-    y: 0.785,
-    width: 0.315,
+    ...defaultModelLayout.claude,
     assetPath: '/popular_models/claude.png',
     alt: 'Claude logo',
     title: 'Claude',
-    markerX: 0.375,
-    markerY: 0.63,
+    ...sharedMarker,
     tooltipX: 0.71,
     tooltipY: 0.74,
     tooltipAlign: 'right',
