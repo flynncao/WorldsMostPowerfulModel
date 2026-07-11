@@ -578,14 +578,18 @@ export function renderApp(root: HTMLDivElement): void {
             <defs>
               <marker
                 id="arrowhead"
-                markerWidth="12"
-                markerHeight="12"
-                refX="9"
-                refY="7"
+                viewBox="0 0 24 24"
+                markerWidth="4.5"
+                markerHeight="4.5"
+                refX="19"
+                refY="12"
                 orient="auto"
-                markerUnits="userSpaceOnUse"
+                markerUnits="strokeWidth"
               >
-                <path d="M 0 0 L 12 7 L 0 14" fill="none" stroke="#111111" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round" />
+                <path
+                  d="M 2 2 L 22 12 L 2 22 C 7.5 16.5 7.5 7.5 2 2 Z"
+                  fill="#111111"
+                />
               </marker>
             </defs>
             ${createArrowMarkup(defaultArrowCurves)}
