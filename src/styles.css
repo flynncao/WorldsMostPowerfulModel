@@ -38,7 +38,7 @@ body {
 }
 
 .meme-stage {
-  width: min(100%, 760px);
+  width: min(100%, 634px);
 }
 
 .meme-canvas {
@@ -47,7 +47,6 @@ body {
   aspect-ratio: calc(var(--canvas-width) / var(--canvas-height));
   overflow: hidden;
   background: #ffffff;
-  border: 1px solid #f1f1f1;
 }
 
 .meme-canvas--editor {
@@ -75,7 +74,7 @@ body {
 .arrow-path {
   fill: none;
   stroke: #111111;
-  stroke-width: 8;
+  stroke-width: 9;
   stroke-linecap: round;
   stroke-linejoin: round;
   opacity: 1;
@@ -233,7 +232,7 @@ body {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 12px;
+  gap: 7px;
   text-align: center;
   z-index: 1;
   outline: none;
@@ -289,7 +288,7 @@ body {
   gap: 0;
   color: #ef3b2d;
   font-weight: 800;
-  font-size: clamp(22px, 4.2vw, 40px);
+  font-size: 43px;
   line-height: 0.92;
   text-align: center;
   text-shadow: 0 1px 0 rgba(255, 255, 255, 0.65);
@@ -306,11 +305,27 @@ body {
   position: relative;
   z-index: 9;
   margin: 0;
-  width: min(100%, 190px);
+  width: min(100%, 186px);
   color: #111111;
-  font-size: clamp(12px, 1.4vw, 17px);
-  font-weight: 700;
-  line-height: 1.18;
+  font-size: 20px;
+  font-weight: 800;
+  line-height: 1.08;
+  letter-spacing: 0;
+  transform: translateY(-70px);
+}
+
+.model-node--chatgpt .model-copy {
+  width: 170px;
+  font-size: 19px;
+}
+
+.model-node--deepseek .model-copy {
+  width: 178px;
+}
+
+.model-node--gemini .model-copy,
+.model-node--claude .model-copy {
+  width: 190px;
 }
 
 .winner-tooltip {
@@ -410,43 +425,21 @@ body {
     grid-template-columns: 1fr;
   }
 
-  .model-node {
-    width: calc(var(--w) * 0.8);
-  }
-
-  .model-node--grok {
-    left: calc(var(--x) + 3%);
-  }
-
-  .model-node--deepseek {
-    left: calc(var(--x) - 14%);
-  }
-
-  .model-node--gemini {
-    left: calc(var(--x) + 2%);
-    top: calc(var(--y) - 1.5%);
-  }
-
-  .model-node--claude {
-    left: calc(var(--x) - 11%);
-    top: calc(var(--y) - 1.5%);
-  }
-
   .marker {
-    font-size: clamp(18px, 6vw, 34px);
+    font-size: 34px;
   }
 
   .arrow-path {
-    stroke-width: 7;
+    stroke-width: 8;
   }
 
   .model-node {
-    gap: 9px;
+    gap: 6px;
   }
 
   .model-copy {
-    width: min(100%, 128px);
-    font-size: clamp(10px, 2.35vw, 13px);
+    width: min(100%, 156px);
+    font-size: 15px;
   }
 
   .winner-tooltip {
