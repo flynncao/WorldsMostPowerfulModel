@@ -94,6 +94,10 @@ The v1 experience is intentionally narrow: only the meme picture replica itself,
 ## Conventions
 
 Conventions not yet established. Will populate as patterns emerge during development.
+
+### Documentation
+
+- Whenever `README.md` is changed, update `README.zh.md` in the same change so the Chinese version stays synchronized with the English version.
 <!-- GSD:conventions-end -->
 
 <!-- GSD:architecture-start source:ARCHITECTURE.md -->
