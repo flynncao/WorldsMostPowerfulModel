@@ -98,6 +98,11 @@ Conventions not yet established. Will populate as patterns emerge during develop
 ### Documentation
 
 - Whenever `README.md` is changed, update `README.zh.md` in the same change so the Chinese version stays synchronized with the English version.
+
+### UI Styling
+
+- Apply `DESIGN.md` styles to all UI changes by default.
+- Exception: do not force `DESIGN.md` styling onto Editor Mode controls or the meme replica main box (`class="meme-canvas"`). Preserve existing editor affordances and the meme canvas layout/appearance unless the user explicitly asks to change them.
 <!-- GSD:conventions-end -->
 
 <!-- GSD:architecture-start source:ARCHITECTURE.md -->
