@@ -4,6 +4,8 @@
 
 # Powerful Model Meme Tracker
 
+> **Language**: [中文](./README.zh.md)
+
 [![Version](https://img.shields.io/badge/version-v0.0.1-111111?style=flat-square)](https://github.com/)
 [![Vite](https://img.shields.io/badge/Vite-8.1-646cff?style=flat-square&logo=vite&logoColor=white)](https://vite.dev/)
 [![TypeScript](https://img.shields.io/badge/TypeScript-6.0-blue?style=flat-square&logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
@@ -11,18 +13,19 @@
 
 A fast single-page meme tracker that places the red "You're here" marker on the current high-ranked AI model from major labs.
 
-The app fetches OpenRouter's public models endpoint once on page load, maps the top model provider to a local meme asset, and keeps the experience focused on the image-based joke: no dashboard, no crawler, no comparison table.
+The app fetches OpenRouter's public models endpoint on page load, maps the top model provider to a local meme asset, and keeps the experience focused on the image-based joke: no dashboard, no crawler, no comparison table.
 
 ## Features
 
 - **Meme-first layout**: local model images arranged to match the reference "world's most powerful model" meme.
 - **Live winner marker**: moves the red marker to the represented provider returned first by OpenRouter.
+- **Sort selector**: switches the OpenRouter `sort` method and immediately refetches the current winner.
 - **Hover details**: shows the winning model's id, modalities, and token pricing without restructuring the meme.
 - **Editable layout**: local `?editor=1` mode for tuning arrow curves and model image/text positions.
 - **Static deployable**: Vite build output can be hosted by any static web host.
 
 > [!NOTE]
-> The ranking source is intentionally simple: OpenRouter's `sort=intelligence-high-to-low` response order is treated as the v1 authority.
+> The ranking source is intentionally simple: OpenRouter's selected `sort` response order is treated as the v1 authority. The default is `sort=coding-high-to-low`.
 
 ## Getting Started
 
@@ -72,7 +75,9 @@ http://localhost:5173/?editor=1
 The editor supports two modes:
 
 - **Arrows**: drag Bezier handles to adjust arrow curves.
-- **Models**: drag a bound model image + intro text group, then use the width slider to resize it.
+- **Models**: drag a bound model image + intro text group, use the width slider to resize one model, or preview all image sizes with the global scale slider.
+
+Use **Apply scale** to bake the global preview scale into per-model widths before saving.
 
 Click **Save file** while running the Vite dev server to persist changes into:
 
@@ -84,11 +89,13 @@ Click **Save file** while running the Vite dev server to persist changes into:
 
 ## How It Works
 
-On each page load, the app requests:
+On each page load, the app requests the selected sort method. By default, it requests:
 
 ```text
-https://openrouter.ai/api/v1/models?sort=intelligence-high-to-low&model_authors=anthropic,openai,x-ai,google,deepseek,moonshotai,z-ai,tencent,xiaomi
+https://openrouter.ai/api/v1/models?sort=coding-high-to-low&model_authors=anthropic,openai,x-ai,google,deepseek,moonshotai,z-ai,tencent,xiaomi
 ```
+
+Changing the sort selector updates `?sort=...` in the URL and immediately refetches the winner. Supported values include the documented OpenRouter model sorts plus `coding-high-to-low` and `intelligence-high-to-low`.
 
 The first returned model id is parsed by provider prefix and mapped to one of the local model keys:
 

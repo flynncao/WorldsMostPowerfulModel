@@ -11,18 +11,19 @@
 
 一个快速的单页梗图追踪器，用红色的 "You're here" 标记指出当前来自主要实验室的高排名 AI 模型。
 
-应用会在页面加载时请求一次 OpenRouter 公共模型端点，将返回结果顶部模型的 provider 映射到本地梗图素材，并把体验保持在图片梗本身：没有仪表盘，没有爬虫，也没有对比表。
+应用会在页面加载时请求 OpenRouter 公共模型端点，将返回结果顶部模型的 provider 映射到本地梗图素材，并把体验保持在图片梗本身：没有仪表盘，没有爬虫，也没有对比表。
 
 ## 功能
 
 - **梗图优先布局**：使用本地模型图片，尽量贴近 "world's most powerful model" 参考梗图。
 - **实时赢家标记**：根据 OpenRouter 返回的首个已支持 provider 移动红色标记。
+- **排序选择器**：切换 OpenRouter 的 `sort` 方法，并立即重新请求当前赢家。
 - **悬停详情**：显示获胜模型的 id、输入/输出模态和 token 价格，不重排梗图主体。
 - **可编辑布局**：本地 `?editor=1` 模式可调整箭头曲线以及模型图片/文字位置。
 - **静态部署**：Vite 构建产物可部署到任意静态站点托管服务。
 
 > [!NOTE]
-> 排名来源刻意保持简单：v1 将 OpenRouter 的 `sort=intelligence-high-to-low` 返回顺序视为权威来源。
+> 排名来源刻意保持简单：v1 将 OpenRouter 当前选中的 `sort` 返回顺序视为权威来源。默认值是 `sort=coding-high-to-low`。
 
 ## 快速开始
 
@@ -72,7 +73,9 @@ http://localhost:5173/?editor=1
 编辑器支持两种模式：
 
 - **Arrows**：拖动 Bezier 控制点来调整箭头曲线。
-- **Models**：拖动绑定的模型图片 + 介绍文字组合，并用宽度滑块调整尺寸。
+- **Models**：拖动绑定的模型图片 + 介绍文字组合，用宽度滑块调整单个模型，或用全局缩放滑块预览所有图片尺寸。
+
+点击 **Apply scale** 可在保存前把全局预览缩放写入各模型宽度。
 
 在 Vite 开发服务器运行时点击 **Save file**，会把改动写入：
 
@@ -84,11 +87,13 @@ http://localhost:5173/?editor=1
 
 ## 工作原理
 
-每次页面加载时，应用会请求：
+每次页面加载时，应用会请求当前选中的排序方法。默认请求：
 
 ```text
-https://openrouter.ai/api/v1/models?sort=intelligence-high-to-low&model_authors=anthropic,openai,x-ai,google,deepseek,moonshotai,z-ai,tencent,xiaomi
+https://openrouter.ai/api/v1/models?sort=coding-high-to-low&model_authors=anthropic,openai,x-ai,google,deepseek,moonshotai,z-ai,tencent,xiaomi
 ```
+
+切换排序选择器会更新 URL 中的 `?sort=...`，并立即重新请求赢家。支持 OpenRouter 文档中的模型排序值，以及 `coding-high-to-low` 和 `intelligence-high-to-low`。
 
 返回结果中的第一个模型 id 会按 provider 前缀解析，并映射到本地模型 key：
 

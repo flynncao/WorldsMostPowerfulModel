@@ -7,8 +7,6 @@ type ModelAnchor = {
   assetPath: string;
   alt: string;
   title: string;
-  markerX: number;
-  markerY: number;
   tooltipX: number;
   tooltipY: number;
   tooltipAlign: 'left' | 'center' | 'right';
@@ -26,18 +24,12 @@ export type ModelLayoutMap = Record<ModelKey, ModelLayout>;
 
 export const defaultModelLayout = modelLayoutConfig as ModelLayoutMap;
 
-const sharedMarker = {
-  markerX: 0.375,
-  markerY: 0.63,
-};
-
 export const modelAnchors: Record<ModelKey, ModelAnchor> = {
   chatgpt: {
     ...defaultModelLayout.chatgpt,
     assetPath: '/popular_models/chatgpt.png',
     alt: 'ChatGPT logo',
     title: 'ChatGPT',
-    ...sharedMarker,
     tooltipX: 0.49,
     tooltipY: 0.31,
     tooltipAlign: 'center',
@@ -47,7 +39,6 @@ export const modelAnchors: Record<ModelKey, ModelAnchor> = {
     assetPath: '/popular_models/grok.png',
     alt: 'Grok logo',
     title: 'Grok',
-    ...sharedMarker,
     tooltipX: 0.29,
     tooltipY: 0.365,
     tooltipAlign: 'left',
@@ -57,7 +48,6 @@ export const modelAnchors: Record<ModelKey, ModelAnchor> = {
     assetPath: '/popular_models/deepseek.png',
     alt: 'DeepSeek logo',
     title: 'DeepSeek',
-    ...sharedMarker,
     tooltipX: 0.71,
     tooltipY: 0.365,
     tooltipAlign: 'right',
@@ -67,7 +57,6 @@ export const modelAnchors: Record<ModelKey, ModelAnchor> = {
     assetPath: '/popular_models/gemini.png',
     alt: 'Gemini logo',
     title: 'Gemini',
-    ...sharedMarker,
     tooltipX: 0.32,
     tooltipY: 0.74,
     tooltipAlign: 'left',
@@ -77,7 +66,6 @@ export const modelAnchors: Record<ModelKey, ModelAnchor> = {
     assetPath: '/popular_models/claude.png',
     alt: 'Claude logo',
     title: 'Claude',
-    ...sharedMarker,
     tooltipX: 0.71,
     tooltipY: 0.74,
     tooltipAlign: 'right',

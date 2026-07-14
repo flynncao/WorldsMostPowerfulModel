@@ -18,8 +18,31 @@ import {
 
 const modelOrder: ModelKey[] = ['chatgpt', 'grok', 'deepseek', 'gemini', 'claude'];
 const sharedSubtitle = "Introducing the world's most powerful model";
-const endpoint =
-  'https://openrouter.ai/api/v1/models?sort=intelligence-high-to-low&model_authors=anthropic,openai,x-ai,google,deepseek,moonshotai,z-ai,tencent,xiaomi';
+const openRouterModelsEndpoint = 'https://openrouter.ai/api/v1/models';
+const modelAuthors = [
+  'anthropic',
+  'openai',
+  'x-ai',
+  'google',
+  'deepseek',
+  'moonshotai',
+  'z-ai',
+  'tencent',
+  'xiaomi',
+] as const;
+const sortOptions = [
+  { value: 'coding-high-to-low', label: 'Coding high to low' },
+  { value: 'intelligence-high-to-low', label: 'Intelligence high to low' },
+  { value: 'pricing-low-to-high', label: 'Pricing low to high' },
+  { value: 'pricing-high-to-low', label: 'Pricing high to low' },
+  { value: 'context-high-to-low', label: 'Context high to low' },
+  { value: 'throughput-high-to-low', label: 'Throughput high to low' },
+  { value: 'latency-low-to-high', label: 'Latency low to high' },
+  { value: 'most-popular', label: 'Most popular' },
+  { value: 'top-weekly', label: 'Top weekly' },
+  { value: 'newest', label: 'Newest' },
+] as const;
+const defaultSortOption = 'coding-high-to-low';
 const providerMap: Record<string, ModelKey> = {
   anthropic: 'claude',
   openai: 'chatgpt',
@@ -30,6 +53,9 @@ const providerMap: Record<string, ModelKey> = {
 const viewBoxSize = 1000;
 const editorSaveEndpoint = '/__editor/save-layout-config';
 const modelLayoutKeys = ['x', 'y', 'width'] as const;
+const markerOffsetScale = 0.52;
+
+type SortOption = (typeof sortOptions)[number]['value'];
 
 type OpenRouterModel = {
   id: string;
@@ -47,6 +73,7 @@ type OpenRouterModel = {
 type EditorState = {
   mode: 'arrows' | 'models';
   curves: ArrowCurve[];
+  globalScale: number;
   modelLayout: ModelLayoutMap;
   selectedArrowId: string;
   selectedPointKey: ArrowPointKey;
@@ -56,8 +83,34 @@ type EditorState = {
   draggingModelKey?: ModelKey;
 };
 
+type WinnerCleanup = () => void;
+
 function pct(value: number): string {
   return `${(value * 100).toFixed(3)}%`;
+}
+
+function isSortOption(value: string): value is SortOption {
+  return sortOptions.some((option) => option.value === value);
+}
+
+function getSelectedSort(): SortOption {
+  const sort = new URLSearchParams(window.location.search).get('sort');
+
+  return sort && isSortOption(sort) ? sort : defaultSortOption;
+}
+
+function syncSortQuery(sort: SortOption): void {
+  const url = new URL(window.location.href);
+  url.searchParams.set('sort', sort);
+  window.history.replaceState(null, '', url);
+}
+
+function buildModelsUrl(sort: SortOption): string {
+  const url = new URL(openRouterModelsEndpoint);
+  url.searchParams.set('sort', sort);
+  url.searchParams.set('model_authors', modelAuthors.join(','));
+
+  return url.toString();
 }
 
 function clampCoordinate(value: number): number {
@@ -70,6 +123,10 @@ function clampUnit(value: number): number {
 
 function clampModelWidth(value: number): number {
   return Math.max(0.16, Math.min(0.48, Number(value.toFixed(4))));
+}
+
+function clampGlobalScale(value: number): number {
+  return Math.max(0.65, Math.min(1.45, Number(value.toFixed(3))));
 }
 
 function cloneModelLayout(layout: ModelLayoutMap): ModelLayoutMap {
@@ -119,6 +176,27 @@ function createArrowMarkup(curves: ArrowCurve[]): string {
     .join('');
 }
 
+function createSortControlMarkup(selectedSort: SortOption): string {
+  return `
+    <aside class="sort-panel" aria-label="Model ranking controls">
+      <label class="sort-panel__field">
+        <span class="sort-panel__label">Sort method</span>
+        <span class="sort-panel__select-shell">
+          <select class="sort-panel__select" data-sort-select>
+            ${sortOptions
+              .map(
+                (option) =>
+                  `<option value="${option.value}"${option.value === selectedSort ? ' selected' : ''}>${option.label}</option>`,
+              )
+              .join('')}
+          </select>
+        </span>
+      </label>
+      <p class="sort-panel__meta" data-sort-status aria-live="polite"></p>
+    </aside>
+  `;
+}
+
 function createEditorPanelMarkup(curves: ArrowCurve[]): string {
   return `
     <aside class="editor-panel" data-editor-panel>
@@ -152,6 +230,11 @@ function createEditorPanelMarkup(curves: ArrowCurve[]): string {
         <span class="editor-panel__label">Model width</span>
         <input class="editor-panel__range" type="range" min="0.16" max="0.48" step="0.005" data-editor-model-width />
       </label>
+      <label class="editor-panel__section" data-editor-model-tools>
+        <span class="editor-panel__label">Global image scale</span>
+        <input class="editor-panel__range" type="range" min="0.65" max="1.45" step="0.01" data-editor-global-scale />
+        <span class="editor-panel__copy" data-editor-global-scale-value></span>
+      </label>
       <div class="editor-panel__section">
         <span class="editor-panel__label">Selected</span>
         <p class="editor-panel__copy" data-editor-selection></p>
@@ -161,6 +244,7 @@ function createEditorPanelMarkup(curves: ArrowCurve[]): string {
         <button class="editor-panel__button" type="button" data-editor-save ${import.meta.env.DEV ? '' : 'disabled'}>
           Save file
         </button>
+        <button class="editor-panel__button" type="button" data-editor-apply-scale>Apply scale</button>
         <button class="editor-panel__button" type="button" data-editor-copy>Copy JSON</button>
         <button class="editor-panel__button" type="button" data-editor-reset>Reset</button>
       </div>
@@ -175,6 +259,29 @@ function formatList(values?: string[]): string {
 
 function formatPricing(value?: string): string {
   return value ? `$${value}/token` : 'n/a';
+}
+
+function clampMarkerCoordinate(value: number): number {
+  return Math.max(0.08, Math.min(0.92, value));
+}
+
+function getModelRelativeMarkerPosition(layout: ModelLayout): { x: number; y: number } {
+  const inwardX = 0.5 - layout.x;
+  const inwardY = 0.5 - layout.y;
+  const distanceToCenter = Math.hypot(inwardX, inwardY);
+
+  if (distanceToCenter === 0) {
+    return {
+      x: layout.x,
+      y: clampMarkerCoordinate(layout.y - layout.width * markerOffsetScale),
+    };
+  }
+
+  const offset = layout.width * markerOffsetScale;
+  return {
+    x: clampMarkerCoordinate(layout.x + (inwardX / distanceToCenter) * offset),
+    y: clampMarkerCoordinate(layout.y + (inwardY / distanceToCenter) * offset),
+  };
 }
 
 function parseWinnerModel(models: OpenRouterModel[]): {
@@ -219,34 +326,72 @@ function buildTooltipMarkup(model: OpenRouterModel): string {
   `;
 }
 
-async function hydrateWinner(root: HTMLDivElement): Promise<void> {
+function resetWinnerState(
+  marker: HTMLElement,
+  tooltip: HTMLElement,
+  nodes: HTMLElement[],
+): void {
+  marker.hidden = true;
+  tooltip.hidden = true;
+  tooltip.classList.remove('winner-tooltip--visible');
+  tooltip.removeAttribute('data-align');
+  tooltip.innerHTML = '';
+  nodes.forEach((node) => {
+    node.classList.remove('model-node--active', 'model-node--focused');
+    node.tabIndex = -1;
+    node.setAttribute('aria-disabled', 'true');
+  });
+}
+
+async function hydrateWinner(
+  root: HTMLDivElement,
+  sort: SortOption,
+  cleanupPreviousWinner?: WinnerCleanup,
+  signal?: AbortSignal,
+): Promise<WinnerCleanup | undefined> {
   const marker = root.querySelector<HTMLElement>('[data-marker]');
   const tooltip = root.querySelector<HTMLElement>('[data-tooltip]');
   const liveStatus = root.querySelector<HTMLElement>('[data-live-status]');
+  const sortStatus = root.querySelector<HTMLElement>('[data-sort-status]');
   const nodes = Array.from(root.querySelectorAll<HTMLElement>('[data-model-key]'));
 
   if (!marker || !tooltip || !liveStatus) {
     return;
   }
 
+  cleanupPreviousWinner?.();
+  resetWinnerState(marker, tooltip, nodes);
+  liveStatus.textContent = 'Fetching the latest model.';
+  if (sortStatus) {
+    sortStatus.textContent = `Fetching ${sort}.`;
+  }
+
   try {
-    const response = await fetch(endpoint);
+    const response = await fetch(buildModelsUrl(sort), { signal });
     if (!response.ok) {
       throw new Error(`OpenRouter request failed with ${response.status}`);
     }
 
     const payload = (await response.json()) as { data?: OpenRouterModel[] };
+    if (signal?.aborted) {
+      return;
+    }
+
     const { latestModel, modelKey } = parseWinnerModel(payload.data ?? []);
 
     if (!latestModel) {
       liveStatus.textContent = 'No latest model was returned.';
-      marker.hidden = true;
+      if (sortStatus) {
+        sortStatus.textContent = 'No model returned.';
+      }
       return;
     }
 
     if (!modelKey) {
       liveStatus.textContent = `${latestModel.id} is not represented by a local model image yet.`;
-      marker.hidden = true;
+      if (sortStatus) {
+        sortStatus.textContent = 'Top model is not represented yet.';
+      }
       return;
     }
 
@@ -254,7 +399,6 @@ async function hydrateWinner(root: HTMLDivElement): Promise<void> {
     const activeNode = root.querySelector<HTMLElement>(`[data-model-key="${modelKey}"]`);
 
     if (!activeNode) {
-      marker.hidden = true;
       return;
     }
 
@@ -266,8 +410,9 @@ async function hydrateWinner(root: HTMLDivElement): Promise<void> {
     });
 
     marker.hidden = false;
-    marker.style.setProperty('--x', pct(activeAnchor.markerX));
-    marker.style.setProperty('--y', pct(activeAnchor.markerY));
+    const markerPosition = getModelRelativeMarkerPosition(activeAnchor);
+    marker.style.setProperty('--x', pct(markerPosition.x));
+    marker.style.setProperty('--y', pct(markerPosition.y));
 
     tooltip.innerHTML = buildTooltipMarkup(latestModel);
     tooltip.style.setProperty('--x', pct(activeAnchor.tooltipX));
@@ -276,11 +421,14 @@ async function hydrateWinner(root: HTMLDivElement): Promise<void> {
 
     const showTooltip = (): void => {
       tooltip.hidden = false;
+      requestAnimationFrame(() => {
+        tooltip.classList.add('winner-tooltip--visible');
+      });
       activeNode.classList.add('model-node--focused');
     };
 
     const hideTooltip = (): void => {
-      tooltip.hidden = true;
+      tooltip.classList.remove('winner-tooltip--visible');
       activeNode.classList.remove('model-node--focused');
     };
 
@@ -290,11 +438,27 @@ async function hydrateWinner(root: HTMLDivElement): Promise<void> {
     activeNode.addEventListener('blur', hideTooltip);
 
     liveStatus.textContent = `${latestModel.name ?? latestModel.id} is the current hype king.`;
+    if (sortStatus) {
+      sortStatus.textContent = `Winner: ${latestModel.name ?? latestModel.id}`;
+    }
+
+    return () => {
+      activeNode.removeEventListener('pointerenter', showTooltip);
+      activeNode.removeEventListener('pointerleave', hideTooltip);
+      activeNode.removeEventListener('focus', showTooltip);
+      activeNode.removeEventListener('blur', hideTooltip);
+    };
   } catch (error) {
-    marker.hidden = true;
-    tooltip.hidden = true;
+    if (error instanceof DOMException && error.name === 'AbortError') {
+      return;
+    }
+
+    resetWinnerState(marker, tooltip, nodes);
     liveStatus.textContent =
       error instanceof Error ? error.message : 'Unable to fetch the latest model.';
+    if (sortStatus) {
+      sortStatus.textContent = 'Unable to fetch latest model.';
+    }
   }
 }
 
@@ -333,11 +497,14 @@ function setupLayoutEditor(root: HTMLDivElement): void {
   const modeSelect = root.querySelector<HTMLSelectElement>('[data-editor-mode]');
   const arrowSelect = root.querySelector<HTMLSelectElement>('[data-editor-arrow-select]');
   const modelSelect = root.querySelector<HTMLSelectElement>('[data-editor-model-select]');
+  const globalScale = root.querySelector<HTMLInputElement>('[data-editor-global-scale]');
+  const globalScaleValue = root.querySelector<HTMLElement>('[data-editor-global-scale-value]');
   const modelWidth = root.querySelector<HTMLInputElement>('[data-editor-model-width]');
   const selection = root.querySelector<HTMLElement>('[data-editor-selection]');
   const coords = root.querySelector<HTMLElement>('[data-editor-coords]');
   const status = root.querySelector<HTMLElement>('[data-editor-status]');
   const saveButton = root.querySelector<HTMLButtonElement>('[data-editor-save]');
+  const applyScaleButton = root.querySelector<HTMLButtonElement>('[data-editor-apply-scale]');
   const copyButton = root.querySelector<HTMLButtonElement>('[data-editor-copy]');
   const resetButton = root.querySelector<HTMLButtonElement>('[data-editor-reset]');
 
@@ -347,11 +514,14 @@ function setupLayoutEditor(root: HTMLDivElement): void {
     !modeSelect ||
     !arrowSelect ||
     !modelSelect ||
+    !globalScale ||
+    !globalScaleValue ||
     !modelWidth ||
     !selection ||
     !coords ||
     !status ||
     !saveButton ||
+    !applyScaleButton ||
     !copyButton ||
     !resetButton
   ) {
@@ -363,11 +533,14 @@ function setupLayoutEditor(root: HTMLDivElement): void {
   const modeSelectElement = modeSelect;
   const arrowSelectElement = arrowSelect;
   const modelSelectElement = modelSelect;
+  const globalScaleElement = globalScale;
+  const globalScaleValueElement = globalScaleValue;
   const modelWidthElement = modelWidth;
   const selectionElement = selection;
   const coordsElement = coords;
   const statusElement = status;
   const saveButtonElement = saveButton;
+  const applyScaleButtonElement = applyScaleButton;
   const copyButtonElement = copyButton;
   const resetButtonElement = resetButton;
 
@@ -376,6 +549,7 @@ function setupLayoutEditor(root: HTMLDivElement): void {
   const state: EditorState = {
     mode: 'arrows',
     curves: cloneArrowCurves(initialCurves),
+    globalScale: 1,
     modelLayout: cloneModelLayout(initialModelLayout),
     selectedArrowId: initialCurves[0]?.id ?? '',
     selectedPointKey: 'control1',
@@ -399,8 +573,25 @@ function setupLayoutEditor(root: HTMLDivElement): void {
       const layout = state.modelLayout[model];
       node?.style.setProperty('--x', pct(layout.x));
       node?.style.setProperty('--y', pct(layout.y));
-      node?.style.setProperty('--w', pct(layout.width));
+      node?.style.setProperty('--w', pct(layout.width * state.globalScale));
     });
+  }
+
+  function updateMarkerElement(): void {
+    const activeModel = root.querySelector<HTMLElement>('.model-node--active');
+    const marker = root.querySelector<HTMLElement>('[data-marker]');
+    const modelKey = activeModel?.dataset.modelKey as ModelKey | undefined;
+    if (!marker || !modelKey) {
+      return;
+    }
+
+    const layout = state.modelLayout[modelKey];
+    const markerPosition = getModelRelativeMarkerPosition({
+      ...layout,
+      width: layout.width * state.globalScale,
+    });
+    marker.style.setProperty('--x', pct(markerPosition.x));
+    marker.style.setProperty('--y', pct(markerPosition.y));
   }
 
   function setModelLayout(model: ModelKey, layout: Partial<ModelLayout>): void {
@@ -411,6 +602,31 @@ function setupLayoutEditor(root: HTMLDivElement): void {
       width: layout.width === undefined ? current.width : clampModelWidth(layout.width),
     };
     updateModelElements();
+    updateMarkerElement();
+  }
+
+  function setGlobalScale(value: number): void {
+    state.globalScale = clampGlobalScale(value);
+    updateModelElements();
+    updateMarkerElement();
+  }
+
+  function applyGlobalScale(): void {
+    if (state.globalScale === 1) {
+      setStatus('Global image scale is already applied.');
+      return;
+    }
+
+    modelOrder.forEach((model) => {
+      const current = state.modelLayout[model];
+      state.modelLayout[model] = {
+        ...current,
+        width: clampModelWidth(current.width * state.globalScale),
+      };
+    });
+    state.globalScale = 1;
+    renderEditorLayer();
+    setStatus('Applied global image scale to model widths.');
   }
 
   function renderEditorLayer(): void {
@@ -453,7 +669,7 @@ function setupLayoutEditor(root: HTMLDivElement): void {
               const layout = state.modelLayout[model];
               const x = layout.x * viewBoxSize;
               const y = layout.y * viewBoxSize;
-              const width = layout.width * viewBoxSize;
+              const width = layout.width * state.globalScale * viewBoxSize;
               const height = width * 0.82;
               const isSelected = model === state.selectedModelKey;
               return `
@@ -480,9 +696,12 @@ function setupLayoutEditor(root: HTMLDivElement): void {
 
     updateArrowElements();
     updateModelElements();
+    updateMarkerElement();
     modeSelectElement.value = state.mode;
     arrowSelectElement.value = state.selectedArrowId;
     modelSelectElement.value = state.selectedModelKey;
+    globalScaleElement.value = String(state.globalScale);
+    globalScaleValueElement.textContent = `${Math.round(state.globalScale * 100)}% preview`;
     modelWidthElement.value = String(state.modelLayout[state.selectedModelKey].width);
     root
       .querySelectorAll<HTMLElement>('[data-editor-model-tools]')
@@ -510,6 +729,7 @@ function setupLayoutEditor(root: HTMLDivElement): void {
           : 'No arrow selected.'
         : modelLayoutKeys
             .map((key) => `${key}: ${selectedLayout[key].toFixed(4)}`)
+            .concat(`effective width: ${(selectedLayout.width * state.globalScale).toFixed(4)}`)
             .join('\n');
 
     if (state.mode === 'arrows' && !selectedPoint) {
@@ -580,6 +800,16 @@ function setupLayoutEditor(root: HTMLDivElement): void {
     });
     renderEditorLayer();
     setStatus(`Resized ${state.selectedModelKey}.`);
+  });
+
+  globalScaleElement.addEventListener('input', () => {
+    setGlobalScale(Number(globalScaleElement.value));
+    renderEditorLayer();
+    setStatus(`Previewing all model images at ${Math.round(state.globalScale * 100)}%.`);
+  });
+
+  applyScaleButtonElement.addEventListener('click', () => {
+    applyGlobalScale();
   });
 
   editorLayerElement.addEventListener('pointerdown', (event) => {
@@ -748,6 +978,7 @@ function setupLayoutEditor(root: HTMLDivElement): void {
 
   resetButtonElement.addEventListener('click', () => {
     state.curves = cloneArrowCurves(initialCurves);
+    state.globalScale = 1;
     state.modelLayout = cloneModelLayout(initialModelLayout);
     state.selectedArrowId = state.curves[0]?.id ?? '';
     state.selectedPointKey = 'control1';
@@ -797,7 +1028,10 @@ function setupLayoutEditor(root: HTMLDivElement): void {
 }
 
 export function renderApp(root: HTMLDivElement): void {
-  const editorMode = new URLSearchParams(window.location.search).get('editor') === '1';
+  const searchParams = new URLSearchParams(window.location.search);
+  const editorMode = searchParams.get('editor') === '1';
+  const selectedSort = getSelectedSort();
+  syncSortQuery(selectedSort);
 
   root.innerHTML = `
     <main class="page-shell${editorMode ? ' page-shell--editor' : ''}">
@@ -838,6 +1072,7 @@ export function renderApp(root: HTMLDivElement): void {
         </div>
         <p class="sr-only" aria-live="polite" data-live-status></p>
       </section>
+      ${editorMode ? '' : createSortControlMarkup(selectedSort)}
       ${editorMode ? createEditorPanelMarkup(defaultArrowCurves) : ''}
     </main>
   `;
@@ -846,5 +1081,38 @@ export function renderApp(root: HTMLDivElement): void {
     setupLayoutEditor(root);
   }
 
-  void hydrateWinner(root);
+  const sortSelect = root.querySelector<HTMLSelectElement>('[data-sort-select]');
+  let cleanupWinner: WinnerCleanup | undefined;
+  let activeController: AbortController | undefined;
+  let requestId = 0;
+
+  const refreshWinner = (sort: SortOption): void => {
+    const currentRequestId = ++requestId;
+    activeController?.abort();
+    activeController = new AbortController();
+    const controller = activeController;
+
+    void hydrateWinner(root, sort, cleanupWinner, controller.signal).then((nextCleanup) => {
+      if (currentRequestId !== requestId || controller.signal.aborted) {
+        nextCleanup?.();
+        return;
+      }
+      cleanupWinner = nextCleanup;
+    });
+  };
+
+  sortSelect?.addEventListener('change', () => {
+    const nextSort = sortSelect.value;
+    if (!isSortOption(nextSort)) {
+      sortSelect.value = defaultSortOption;
+      syncSortQuery(defaultSortOption);
+      refreshWinner(defaultSortOption);
+      return;
+    }
+
+    syncSortQuery(nextSort);
+    refreshWinner(nextSort);
+  });
+
+  refreshWinner(selectedSort);
 }
