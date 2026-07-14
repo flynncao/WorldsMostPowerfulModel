@@ -54,6 +54,8 @@ const viewBoxSize = 1000;
 const editorSaveEndpoint = '/__editor/save-layout-config';
 const modelLayoutKeys = ['x', 'y', 'width'] as const;
 const markerOffsetScale = 0.52;
+const modelCopyGap = 7;
+const modelCopyOffsetY = -70;
 
 type SortOption = (typeof sortOptions)[number]['value'];
 
@@ -84,6 +86,7 @@ type EditorState = {
 };
 
 type WinnerCleanup = () => void;
+type LoadedModelImages = Record<ModelKey, HTMLImageElement>;
 
 function pct(value: number): string {
   return `${(value * 100).toFixed(3)}%`;
@@ -192,6 +195,9 @@ function createSortControlMarkup(selectedSort: SortOption): string {
           </select>
         </span>
       </label>
+      <button class="sort-panel__download" type="button" data-download-meme>
+        Download image
+      </button>
       <p class="sort-panel__meta" data-sort-status aria-live="polite"></p>
     </aside>
   `;
@@ -326,11 +332,257 @@ function buildTooltipMarkup(model: OpenRouterModel): string {
   `;
 }
 
+function getModelCopyWidth(model: ModelKey, nodeWidth: number): number {
+  if (model === 'chatgpt') {
+    return Math.min(nodeWidth, 170);
+  }
+
+  if (model === 'deepseek') {
+    return Math.min(nodeWidth, 178);
+  }
+
+  if (model === 'gemini' || model === 'claude') {
+    return Math.min(nodeWidth, 190);
+  }
+
+  return Math.min(nodeWidth, 186);
+}
+
+function getModelCopyFontSize(model: ModelKey): number {
+  return model === 'chatgpt' ? 19 : 20;
+}
+
+function wrapCanvasText(
+  context: CanvasRenderingContext2D,
+  text: string,
+  maxWidth: number,
+): string[] {
+  const words = text.split(' ');
+  const lines: string[] = [];
+  let currentLine = '';
+
+  words.forEach((word) => {
+    const nextLine = currentLine ? `${currentLine} ${word}` : word;
+    if (currentLine && context.measureText(nextLine).width > maxWidth) {
+      lines.push(currentLine);
+      currentLine = word;
+      return;
+    }
+
+    currentLine = nextLine;
+  });
+
+  if (currentLine) {
+    lines.push(currentLine);
+  }
+
+  return lines;
+}
+
+function loadImage(src: string): Promise<HTMLImageElement> {
+  return new Promise((resolve, reject) => {
+    const image = new Image();
+    image.onload = () => resolve(image);
+    image.onerror = () => reject(new Error(`Unable to load ${src}`));
+    image.src = src;
+  });
+}
+
+async function loadModelImages(): Promise<LoadedModelImages> {
+  const entries = await Promise.all(
+    modelOrder.map(async (model) => [model, await loadImage(modelAnchors[model].assetPath)] as const),
+  );
+
+  return Object.fromEntries(entries) as LoadedModelImages;
+}
+
+function drawArrowHead(
+  context: CanvasRenderingContext2D,
+  end: Point,
+  control: Point,
+): void {
+  const angle = Math.atan2(end.y - control.y, end.x - control.x);
+  const size = 24;
+
+  context.save();
+  context.translate(end.x, end.y);
+  context.rotate(angle);
+  context.beginPath();
+  context.moveTo(0, 0);
+  context.lineTo(-size, -size * 0.42);
+  context.bezierCurveTo(
+    -size * 0.55,
+    -size * 0.18,
+    -size * 0.55,
+    size * 0.18,
+    -size,
+    size * 0.42,
+  );
+  context.closePath();
+  context.fillStyle = '#111111';
+  context.fill();
+  context.restore();
+}
+
+function drawArrowLayer(context: CanvasRenderingContext2D): void {
+  context.save();
+  context.scale(canvas.width / viewBoxSize, canvas.height / viewBoxSize);
+  context.strokeStyle = '#111111';
+  context.lineWidth = 12;
+  context.lineCap = 'round';
+  context.lineJoin = 'round';
+
+  defaultArrowCurves.forEach((curve) => {
+    context.beginPath();
+    context.moveTo(curve.start.x, curve.start.y);
+    context.bezierCurveTo(
+      curve.control1.x,
+      curve.control1.y,
+      curve.control2.x,
+      curve.control2.y,
+      curve.end.x,
+      curve.end.y,
+    );
+    context.stroke();
+    drawArrowHead(context, curve.end, curve.control2);
+  });
+
+  context.restore();
+}
+
+function measureModelCopy(
+  context: CanvasRenderingContext2D,
+  model: ModelKey,
+  nodeWidth: number,
+): { fontSize: number; lineHeight: number; lines: string[]; width: number; height: number } {
+  const fontSize = getModelCopyFontSize(model);
+  const lineHeight = fontSize * 1.08;
+  const width = getModelCopyWidth(model, nodeWidth);
+  context.font = `800 ${fontSize}px Arial, Helvetica, sans-serif`;
+  const lines = wrapCanvasText(context, sharedSubtitle, width);
+
+  return {
+    fontSize,
+    lineHeight,
+    lines,
+    width,
+    height: lines.length * lineHeight,
+  };
+}
+
+function drawModelNode(
+  context: CanvasRenderingContext2D,
+  model: ModelKey,
+  image: HTMLImageElement,
+): void {
+  const layout = defaultModelLayout[model];
+  const nodeWidth = layout.width * canvas.width;
+  const imageHeight = nodeWidth * (image.naturalHeight / image.naturalWidth);
+  const copy = measureModelCopy(context, model, nodeWidth);
+  const nodeX = layout.x * canvas.width;
+  const nodeY = layout.y * canvas.height;
+  const nodeHeight = imageHeight + modelCopyGap + copy.height;
+  const nodeTop = nodeY - nodeHeight / 2;
+  const imageLeft = nodeX - nodeWidth / 2;
+  const copyTop = nodeTop + imageHeight + modelCopyGap + modelCopyOffsetY;
+
+  context.drawImage(image, imageLeft, nodeTop, nodeWidth, imageHeight);
+
+  context.save();
+  context.fillStyle = '#111111';
+  context.font = `800 ${copy.fontSize}px Arial, Helvetica, sans-serif`;
+  context.textAlign = 'center';
+  context.textBaseline = 'top';
+  copy.lines.forEach((line, index) => {
+    context.fillText(line, nodeX, copyTop + index * copy.lineHeight, copy.width);
+  });
+  context.restore();
+}
+
+function drawMarker(context: CanvasRenderingContext2D, modelKey: ModelKey): void {
+  const markerPosition = getModelRelativeMarkerPosition(modelAnchors[modelKey]);
+  const x = markerPosition.x * canvas.width;
+  const y = markerPosition.y * canvas.height;
+  const fontSize = 43;
+  const lineHeight = fontSize * 0.92;
+  const lines = ["You're", 'here'];
+
+  context.save();
+  context.font = `800 ${fontSize}px Arial, Helvetica, sans-serif`;
+  context.textAlign = 'center';
+  context.textBaseline = 'middle';
+  context.lineJoin = 'round';
+  context.fillStyle = '#ef3b2d';
+  context.strokeStyle = 'rgba(255, 255, 255, 0.65)';
+  context.lineWidth = 2;
+  lines.forEach((line, index) => {
+    const lineY = y + (index - (lines.length - 1) / 2) * lineHeight;
+    context.strokeText(line, x, lineY);
+    context.fillText(line, x, lineY);
+  });
+  context.restore();
+}
+
+async function renderMemePngBlob(winnerModelKey?: ModelKey): Promise<Blob> {
+  const exportCanvas = document.createElement('canvas');
+  exportCanvas.width = canvas.width;
+  exportCanvas.height = canvas.height;
+  const context = exportCanvas.getContext('2d');
+
+  if (!context) {
+    throw new Error('Canvas export is not supported.');
+  }
+
+  context.fillStyle = '#ffffff';
+  context.fillRect(0, 0, canvas.width, canvas.height);
+  drawArrowLayer(context);
+
+  const images = await loadModelImages();
+  modelOrder.forEach((model) => {
+    drawModelNode(context, model, images[model]);
+  });
+
+  if (winnerModelKey) {
+    drawMarker(context, winnerModelKey);
+  }
+
+  return new Promise((resolve, reject) => {
+    exportCanvas.toBlob((blob) => {
+      if (!blob) {
+        reject(new Error('Unable to prepare image.'));
+        return;
+      }
+
+      resolve(blob);
+    }, 'image/png');
+  });
+}
+
+function downloadBlob(blob: Blob, filename: string): void {
+  const objectUrl = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = objectUrl;
+  link.download = filename;
+  document.body.append(link);
+  link.click();
+  link.remove();
+  URL.revokeObjectURL(objectUrl);
+}
+
+function getWinnerModelKeyForExport(root: HTMLDivElement): ModelKey | undefined {
+  const memeCanvas = root.querySelector<HTMLElement>('[data-meme-canvas]');
+  const winnerModelKey = memeCanvas?.dataset.winnerModelKey;
+
+  return winnerModelKey && winnerModelKey in modelAnchors ? (winnerModelKey as ModelKey) : undefined;
+}
+
 function resetWinnerState(
   marker: HTMLElement,
   tooltip: HTMLElement,
   nodes: HTMLElement[],
+  memeCanvas?: HTMLElement | null,
 ): void {
+  memeCanvas?.removeAttribute('data-winner-model-key');
   marker.hidden = true;
   tooltip.hidden = true;
   tooltip.classList.remove('winner-tooltip--visible');
@@ -351,6 +603,7 @@ async function hydrateWinner(
 ): Promise<WinnerCleanup | undefined> {
   const marker = root.querySelector<HTMLElement>('[data-marker]');
   const tooltip = root.querySelector<HTMLElement>('[data-tooltip]');
+  const memeCanvas = root.querySelector<HTMLElement>('[data-meme-canvas]');
   const liveStatus = root.querySelector<HTMLElement>('[data-live-status]');
   const sortStatus = root.querySelector<HTMLElement>('[data-sort-status]');
   const nodes = Array.from(root.querySelectorAll<HTMLElement>('[data-model-key]'));
@@ -360,7 +613,7 @@ async function hydrateWinner(
   }
 
   cleanupPreviousWinner?.();
-  resetWinnerState(marker, tooltip, nodes);
+  resetWinnerState(marker, tooltip, nodes, memeCanvas);
   liveStatus.textContent = 'Fetching the latest model.';
   if (sortStatus) {
     sortStatus.textContent = `Fetching ${sort}.`;
@@ -410,6 +663,7 @@ async function hydrateWinner(
     });
 
     marker.hidden = false;
+    memeCanvas?.setAttribute('data-winner-model-key', modelKey);
     const markerPosition = getModelRelativeMarkerPosition(activeAnchor);
     marker.style.setProperty('--x', pct(markerPosition.x));
     marker.style.setProperty('--y', pct(markerPosition.y));
@@ -453,7 +707,7 @@ async function hydrateWinner(
       return;
     }
 
-    resetWinnerState(marker, tooltip, nodes);
+    resetWinnerState(marker, tooltip, nodes, memeCanvas);
     liveStatus.textContent =
       error instanceof Error ? error.message : 'Unable to fetch the latest model.';
     if (sortStatus) {
@@ -1036,7 +1290,7 @@ export function renderApp(root: HTMLDivElement): void {
   root.innerHTML = `
     <main class="page-shell${editorMode ? ' page-shell--editor' : ''}">
       <section class="meme-stage" aria-label="Powerful Model Meme Tracker">
-        <div class="meme-canvas${editorMode ? ' meme-canvas--editor' : ''}" style="--canvas-width:${canvas.width}; --canvas-height:${canvas.height};">
+        <div class="meme-canvas${editorMode ? ' meme-canvas--editor' : ''}" data-meme-canvas style="--canvas-width:${canvas.width}; --canvas-height:${canvas.height};">
           <svg class="arrow-layer" viewBox="0 0 1000 1000" aria-hidden="true" focusable="false">
             <defs>
               <marker
@@ -1082,9 +1336,12 @@ export function renderApp(root: HTMLDivElement): void {
   }
 
   const sortSelect = root.querySelector<HTMLSelectElement>('[data-sort-select]');
+  const downloadButton = root.querySelector<HTMLButtonElement>('[data-download-meme]');
+  const sortStatus = root.querySelector<HTMLElement>('[data-sort-status]');
   let cleanupWinner: WinnerCleanup | undefined;
   let activeController: AbortController | undefined;
   let requestId = 0;
+  let currentSort = selectedSort;
 
   const refreshWinner = (sort: SortOption): void => {
     const currentRequestId = ++requestId;
@@ -1106,12 +1363,36 @@ export function renderApp(root: HTMLDivElement): void {
     if (!isSortOption(nextSort)) {
       sortSelect.value = defaultSortOption;
       syncSortQuery(defaultSortOption);
+      currentSort = defaultSortOption;
       refreshWinner(defaultSortOption);
       return;
     }
 
     syncSortQuery(nextSort);
+    currentSort = nextSort;
     refreshWinner(nextSort);
+  });
+
+  downloadButton?.addEventListener('click', async () => {
+    downloadButton.disabled = true;
+    if (sortStatus) {
+      sortStatus.textContent = 'Preparing image.';
+    }
+
+    try {
+      const blob = await renderMemePngBlob(getWinnerModelKeyForExport(root));
+      downloadBlob(blob, `powerful-model-meme-${currentSort}.png`);
+      if (sortStatus) {
+        sortStatus.textContent = 'Image downloaded.';
+      }
+    } catch (error) {
+      if (sortStatus) {
+        sortStatus.textContent =
+          error instanceof Error ? error.message : 'Unable to prepare image.';
+      }
+    } finally {
+      downloadButton.disabled = false;
+    }
   });
 
   refreshWinner(selectedSort);
