@@ -25,6 +25,7 @@ import {
 import {
   arcControl,
   arcEnd,
+  arcStage,
   arcStart,
   buildArcBaselinePath,
   computeArcPositions,
@@ -265,6 +266,7 @@ function createProviderChipsMarkup(view: ViewId, disabledProviders: ReadonlySet<
 function createArcNodeMarkup(
   provider: Provider,
   position: ArcPosition,
+  index: number,
   isWinner: boolean,
   hasRankedPayload: boolean,
 ): string {
@@ -274,13 +276,12 @@ function createArcNodeMarkup(
     <article
       class="arc-node${isWinner ? ' arc-node--winner' : ''}"
       data-provider-id="${provider.id}"
-      style="--x:${pct(position.x)}; --y:${pct(position.y)}; --w:${pct(position.width)};"
+      style="--x:${pct(position.x)}; --y:${pct(position.y)}; --w:${pct(position.width)}; --delay:${index * 45}ms;"
       tabindex="${focusable ? 0 : -1}"
       aria-disabled="${focusable ? 'false' : 'true'}"
     >
       <img class="arc-node__logo" src="${provider.assetPath}" alt="${provider.alt}" />
       <span class="arc-node__label">${provider.label}</span>
-      ${isWinner ? `<p class="arc-node__subtitle" aria-label="${provider.label} announcement">${sharedSubtitle}</p>` : ''}
     </article>
   `;
 }
@@ -314,9 +315,16 @@ function selectArcWinner(
 }
 
 function getArcMarkerPosition(position: ArcPosition): { x: number; y: number } {
+  // position.width is a fraction of the stage WIDTH; the marker offset is
+  // vertical, so convert through the 16:10 stage aspect before subtracting.
+  // The marker sits above the scaled winner tile, pushed diagonally outward
+  // so it never collides with the headline when a large tile lands high on
+  // the arc.
+  const tileHalfHeight =
+    (position.width * arcWinnerScale * (arcStage.width / arcStage.height)) / 2;
   return {
-    x: position.x,
-    y: Math.max(0.06, position.y - position.width * 0.75),
+    x: Math.max(0.06, Math.min(0.94, position.x + (position.x - 0.5) * 0.22)),
+    y: Math.max(0.13, position.y - tileHalfHeight - 0.115),
   };
 }
 
@@ -680,29 +688,81 @@ export async function renderMemePngBlob(winnerModelKey?: ModelKey): Promise<Blob
   });
 }
 
-const arcWinnerScale = 1.28;
+const arcWinnerScale = 1.3;
 
 function drawArcMarker(context: CanvasRenderingContext2D, position: ArcPosition): void {
   const markerPosition = getArcMarkerPosition(position);
-  const x = markerPosition.x * canvas.width;
-  const y = markerPosition.y * canvas.height;
-  const fontSize = 26;
+  const x = markerPosition.x * arcStage.width;
+  const y = markerPosition.y * arcStage.height;
+  const fontSize = 58;
   const lineHeight = fontSize * 0.92;
   const lines = ["You're", 'here*'];
 
   context.save();
+  context.translate(x, y);
+  context.rotate((-8 * Math.PI) / 180);
   context.font = `800 ${fontSize}px Arial, Helvetica, sans-serif`;
   context.textAlign = 'center';
   context.textBaseline = 'middle';
   context.lineJoin = 'round';
   context.fillStyle = '#ef3b2d';
   context.strokeStyle = 'rgba(255, 255, 255, 0.65)';
-  context.lineWidth = 2;
+  context.lineWidth = 3;
   lines.forEach((line, index) => {
-    const lineY = y + (index - (lines.length - 1) / 2) * lineHeight;
-    context.strokeText(line, x, lineY);
-    context.fillText(line, x, lineY);
+    const lineY = (index - (lines.length - 1) / 2) * lineHeight;
+    context.strokeText(line, 0, lineY);
+    context.fillText(line, 0, lineY);
   });
+  context.restore();
+}
+
+function drawArcProviderTile(
+  context: CanvasRenderingContext2D,
+  image: HTMLImageElement,
+  label: string,
+  position: ArcPosition,
+  isWinner: boolean,
+): void {
+  const tileSize = position.width * arcStage.width * (isWinner ? arcWinnerScale : 1);
+  const x = position.x * arcStage.width;
+  const y = position.y * arcStage.height;
+  const tileLeft = x - tileSize / 2;
+  const tileTop = y - tileSize / 2;
+  const radius = tileSize * 0.22;
+
+  context.save();
+  context.beginPath();
+  context.roundRect(tileLeft, tileTop, tileSize, tileSize, radius);
+  context.fillStyle = '#ffffff';
+  context.fill();
+  context.strokeStyle = isWinner ? '#0a0a0a' : '#e5e5e5';
+  context.lineWidth = isWinner ? 4 : 2;
+  context.stroke();
+
+  const contentSize = tileSize * 0.72;
+  const scale = Math.min(contentSize / image.naturalWidth, contentSize / image.naturalHeight);
+  const drawWidth = image.naturalWidth * scale;
+  const drawHeight = image.naturalHeight * scale;
+  context.drawImage(image, x - drawWidth / 2, y - drawHeight / 2, drawWidth, drawHeight);
+  context.restore();
+
+  context.save();
+  context.textAlign = 'center';
+  context.textBaseline = 'top';
+  const labelFontSize = isWinner ? 26 : 21;
+  context.fillStyle = isWinner ? '#0a0a0a' : '#737373';
+  context.font = `${isWinner ? 700 : 600} ${labelFontSize}px Arial, Helvetica, sans-serif`;
+  context.fillText(label, x, y + tileSize / 2 + 12);
+  context.restore();
+}
+
+function drawArcHeadline(context: CanvasRenderingContext2D): void {
+  context.save();
+  context.textAlign = 'center';
+  context.textBaseline = 'top';
+  context.fillStyle = '#111111';
+  context.font = `800 40px Arial, Helvetica, sans-serif`;
+  context.fillText(sharedSubtitle, arcStage.width / 2, arcStage.height * 0.05);
   context.restore();
 }
 
@@ -711,8 +771,8 @@ async function renderArcPngBlob(
   winnerProviderId?: ProviderId,
 ): Promise<Blob> {
   const exportCanvas = document.createElement('canvas');
-  exportCanvas.width = canvas.width;
-  exportCanvas.height = canvas.height;
+  exportCanvas.width = arcStage.width;
+  exportCanvas.height = arcStage.height;
   const context = exportCanvas.getContext('2d');
 
   if (!context) {
@@ -720,19 +780,21 @@ async function renderArcPngBlob(
   }
 
   context.fillStyle = '#ffffff';
-  context.fillRect(0, 0, canvas.width, canvas.height);
+  context.fillRect(0, 0, arcStage.width, arcStage.height);
+  drawArcHeadline(context);
 
   context.save();
-  context.strokeStyle = '#111111';
-  context.lineWidth = 6;
+  context.strokeStyle = '#d4d4d4';
+  context.lineWidth = 5;
   context.lineCap = 'round';
+  context.setLineDash([2, 24]);
   context.beginPath();
-  context.moveTo(arcStart.x * canvas.width, arcStart.y * canvas.height);
+  context.moveTo(arcStart.x * arcStage.width, arcStart.y * arcStage.height);
   context.quadraticCurveTo(
-    arcControl.x * canvas.width,
-    arcControl.y * canvas.height,
-    arcEnd.x * canvas.width,
-    arcEnd.y * canvas.height,
+    arcControl.x * arcStage.width,
+    arcControl.y * arcStage.height,
+    arcEnd.x * arcStage.width,
+    arcEnd.y * arcStage.height,
   );
   context.stroke();
   context.restore();
@@ -742,49 +804,23 @@ async function renderArcPngBlob(
   let winnerPosition: ArcPosition | undefined;
 
   roster.forEach((provider, index) => {
-    const position = positions[index];
-    const image = images[index];
     const isWinner = provider.id === winnerProviderId;
-    const nodeWidth = position.width * canvas.width * (isWinner ? arcWinnerScale : 1);
-    const imageHeight = nodeWidth * (image.naturalHeight / image.naturalWidth);
-    const x = position.x * canvas.width;
-    const y = position.y * canvas.height;
-
     if (isWinner) {
-      winnerPosition = position;
+      winnerPosition = positions[index];
+      return;
     }
-
-    context.drawImage(image, x - nodeWidth / 2, y - imageHeight / 2, nodeWidth, imageHeight);
-
-    context.save();
-    context.fillStyle = '#111111';
-    context.textAlign = 'center';
-    context.textBaseline = 'top';
-    const labelFontSize = isWinner ? 14 : 11;
-    context.font = `700 ${labelFontSize}px Arial, Helvetica, sans-serif`;
-    const labelTop = y + imageHeight / 2 + 4;
-    context.fillText(provider.label, x, labelTop);
-
-    if (isWinner) {
-      const subtitleWidth = 130;
-      const subtitleFontSize = 12;
-      const subtitleLineHeight = subtitleFontSize * 1.1;
-      context.font = `800 ${subtitleFontSize}px Arial, Helvetica, sans-serif`;
-      const lines = wrapCanvasText(context, sharedSubtitle, subtitleWidth);
-      lines.forEach((line, lineIndex) => {
-        context.fillText(
-          line,
-          x,
-          labelTop + labelFontSize + 5 + lineIndex * subtitleLineHeight,
-          subtitleWidth,
-        );
-      });
-    }
-
-    context.restore();
+    drawArcProviderTile(context, images[index], provider.label, positions[index], false);
   });
 
-  if (winnerPosition) {
+  const winnerIndex = roster.findIndex((provider) => provider.id === winnerProviderId);
+  if (winnerIndex >= 0 && winnerPosition) {
+    drawArcProviderTile(
+      context,
+      images[winnerIndex],
+      roster[winnerIndex].label,
+      winnerPosition,
+      true,
+    );
     drawArcMarker(context, winnerPosition);
   }
 
@@ -1607,10 +1643,11 @@ function renderArcApp(root: HTMLDivElement, selectedSort: SortOption): void {
       </header>
       <div class="provider-chips" role="group" aria-label="Providers" data-provider-chips></div>
       <section class="meme-stage" aria-label="Powerful Model Meme Tracker">
-        <div class="meme-canvas meme-canvas--arc" data-meme-canvas style="--canvas-width:${canvas.width}; --canvas-height:${canvas.height};">
+        <div class="meme-canvas meme-canvas--arc" data-meme-canvas style="--canvas-width:${arcStage.width}; --canvas-height:${arcStage.height};">
           <svg class="arc-baseline-layer" viewBox="0 0 ${viewBoxSize} ${viewBoxSize}" preserveAspectRatio="none" aria-hidden="true" focusable="false">
             <path class="arc-baseline" d="${buildArcBaselinePath(viewBoxSize)}" />
           </svg>
+          <p class="arc-headline">${sharedSubtitle}</p>
           <div class="arc-nodes" data-arc-nodes></div>
           <div
             class="marker"
@@ -1689,6 +1726,7 @@ function renderArcApp(root: HTMLDivElement, selectedSort: SortOption): void {
         createArcNodeMarkup(
           provider,
           positions[index],
+          index,
           provider.id === winner?.provider.id,
           Boolean(winner?.model),
         ),
@@ -1731,7 +1769,7 @@ function renderArcApp(root: HTMLDivElement, selectedSort: SortOption): void {
       );
       tooltip.style.setProperty(
         '--y',
-        pct(Math.min(0.78, winnerPosition.y + winnerPosition.width * 0.9)),
+        pct(Math.min(0.72, winnerPosition.y + winnerPosition.width * 1.2)),
       );
       tooltip.dataset.align = 'center';
 
