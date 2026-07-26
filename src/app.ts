@@ -15,21 +15,22 @@ import {
   type ArrowPointKey,
   type Point,
 } from './config/arrowPaths';
+import {
+  providers,
+  providersForView,
+  type Provider,
+  type ProviderId,
+  type ViewId,
+} from './config/providers';
+import {
+  buildArcBaselinePath,
+  computeArcPositions,
+  type ArcPosition,
+} from './config/arcLayout';
 
 const modelOrder: ModelKey[] = ['chatgpt', 'grok', 'deepseek', 'gemini', 'claude'];
 const sharedSubtitle = "Introducing the world's most powerful model";
 const openRouterModelsEndpoint = 'https://openrouter.ai/api/v1/models';
-const modelAuthors = [
-  'anthropic',
-  'openai',
-  'x-ai',
-  'google',
-  'deepseek',
-  'moonshotai',
-  'z-ai',
-  'tencent',
-  'xiaomi',
-] as const;
 const sortOptions = [
   { value: 'coding-high-to-low', label: 'Coding high to low' },
   { value: 'intelligence-high-to-low', label: 'Intelligence high to low' },
@@ -111,9 +112,32 @@ function syncSortQuery(sort: SortOption): void {
 function buildModelsUrl(sort: SortOption): string {
   const url = new URL(openRouterModelsEndpoint);
   url.searchParams.set('sort', sort);
-  url.searchParams.set('model_authors', modelAuthors.join(','));
+  url.searchParams.set('model_authors', providers.map((provider) => provider.id).join(','));
 
   return url.toString();
+}
+
+const viewTabs: { id: ViewId; label: string }[] = [
+  { id: 'all', label: 'All models' },
+  { id: 'us', label: 'US models' },
+  { id: 'cn', label: 'Chinese models' },
+];
+const defaultView: ViewId = 'all';
+
+function isViewId(value: string): value is ViewId {
+  return viewTabs.some((tab) => tab.id === value);
+}
+
+function getSelectedView(): ViewId {
+  const view = new URLSearchParams(window.location.search).get('view');
+
+  return view && isViewId(view) ? view : defaultView;
+}
+
+function syncViewQuery(view: ViewId): void {
+  const url = new URL(window.location.href);
+  url.searchParams.set('view', view);
+  window.history.replaceState(null, '', url);
 }
 
 function clampCoordinate(value: number): number {
@@ -201,6 +225,96 @@ function createSortControlMarkup(selectedSort: SortOption): string {
       <p class="sort-panel__meta" data-sort-status aria-live="polite"></p>
     </aside>
   `;
+}
+
+function createViewTabsMarkup(activeView: ViewId): string {
+  return `
+    <nav class="view-tabs" aria-label="Region views" data-view-tabs>
+      ${viewTabs
+        .map(
+          (tab) =>
+            `<button
+              class="view-tabs__tab${tab.id === activeView ? ' view-tabs__tab--active' : ''}"
+              type="button"
+              data-view-tab="${tab.id}"
+              aria-pressed="${tab.id === activeView}"
+            >${tab.label}</button>`,
+        )
+        .join('')}
+    </nav>
+  `;
+}
+
+function createProviderChipsMarkup(view: ViewId, disabledProviders: ReadonlySet<ProviderId>): string {
+  return providersForView(view)
+    .map(
+      (provider) =>
+        `<button
+          class="provider-chip"
+          type="button"
+          data-provider-chip="${provider.id}"
+          aria-pressed="${!disabledProviders.has(provider.id)}"
+        >${provider.label}</button>`,
+    )
+    .join('');
+}
+
+function createArcNodeMarkup(
+  provider: Provider,
+  position: ArcPosition,
+  isWinner: boolean,
+  hasRankedPayload: boolean,
+): string {
+  const focusable = isWinner && hasRankedPayload;
+
+  return `
+    <article
+      class="arc-node${isWinner ? ' arc-node--winner' : ''}"
+      data-provider-id="${provider.id}"
+      style="--x:${pct(position.x)}; --y:${pct(position.y)}; --w:${pct(position.width)};"
+      tabindex="${focusable ? 0 : -1}"
+      aria-disabled="${focusable ? 'false' : 'true'}"
+    >
+      <img class="arc-node__logo" src="${provider.assetPath}" alt="${provider.alt}" />
+      <span class="arc-node__label">${provider.label}</span>
+      ${isWinner ? `<p class="arc-node__subtitle" aria-label="${provider.label} announcement">${sharedSubtitle}</p>` : ''}
+    </article>
+  `;
+}
+
+type ArcWinner = {
+  provider: Provider;
+  model?: OpenRouterModel;
+};
+
+function selectArcWinner(
+  roster: Provider[],
+  rankedModels: OpenRouterModel[],
+): ArcWinner | undefined {
+  if (roster.length === 0) {
+    return undefined;
+  }
+
+  for (const model of rankedModels) {
+    if (!model.id) {
+      continue;
+    }
+
+    const author = model.id.split('/')[0] ?? '';
+    const provider = roster.find((entry) => entry.id === author);
+    if (provider) {
+      return { provider, model };
+    }
+  }
+
+  return { provider: roster[0] };
+}
+
+function getArcMarkerPosition(position: ArcPosition): { x: number; y: number } {
+  return {
+    x: position.x,
+    y: Math.max(0.06, position.y - position.width * 0.75),
+  };
 }
 
 function createEditorPanelMarkup(curves: ArrowCurve[]): string {
@@ -505,7 +619,7 @@ function drawMarker(context: CanvasRenderingContext2D, modelKey: ModelKey): void
   const y = markerPosition.y * canvas.height;
   const fontSize = 43;
   const lineHeight = fontSize * 0.92;
-  const lines = ["You're", 'here'];
+  const lines = ["You're", 'here*'];
 
   context.save();
   context.font = `800 ${fontSize}px Arial, Helvetica, sans-serif`;
@@ -1281,16 +1395,11 @@ function setupLayoutEditor(root: HTMLDivElement): void {
   );
 }
 
-export function renderApp(root: HTMLDivElement): void {
-  const searchParams = new URLSearchParams(window.location.search);
-  const editorMode = searchParams.get('editor') === '1';
-  const selectedSort = getSelectedSort();
-  syncSortQuery(selectedSort);
-
+function renderClassicEditorApp(root: HTMLDivElement, selectedSort: SortOption): void {
   root.innerHTML = `
-    <main class="page-shell${editorMode ? ' page-shell--editor' : ''}">
+    <main class="page-shell page-shell--editor">
       <section class="meme-stage" aria-label="Powerful Model Meme Tracker">
-        <div class="meme-canvas${editorMode ? ' meme-canvas--editor' : ''}" data-meme-canvas style="--canvas-width:${canvas.width}; --canvas-height:${canvas.height};">
+        <div class="meme-canvas meme-canvas--editor" data-meme-canvas style="--canvas-width:${canvas.width}; --canvas-height:${canvas.height};">
           <svg class="arrow-layer" viewBox="0 0 1000 1000" aria-hidden="true" focusable="false">
             <defs>
               <marker
@@ -1310,7 +1419,7 @@ export function renderApp(root: HTMLDivElement): void {
               </marker>
             </defs>
             ${createArrowMarkup(defaultArrowCurves)}
-            ${editorMode ? '<g class="editor-layer" data-editor-layer></g>' : ''}
+            <g class="editor-layer" data-editor-layer></g>
           </svg>
           ${modelOrder.map((model) => createModelMarkup(model)).join('')}
           <div
@@ -1326,22 +1435,15 @@ export function renderApp(root: HTMLDivElement): void {
         </div>
         <p class="sr-only" aria-live="polite" data-live-status></p>
       </section>
-      ${editorMode ? '' : createSortControlMarkup(selectedSort)}
-      ${editorMode ? createEditorPanelMarkup(defaultArrowCurves) : ''}
+      ${createEditorPanelMarkup(defaultArrowCurves)}
     </main>
   `;
 
-  if (editorMode) {
-    setupLayoutEditor(root);
-  }
+  setupLayoutEditor(root);
 
-  const sortSelect = root.querySelector<HTMLSelectElement>('[data-sort-select]');
-  const downloadButton = root.querySelector<HTMLButtonElement>('[data-download-meme]');
-  const sortStatus = root.querySelector<HTMLElement>('[data-sort-status]');
   let cleanupWinner: WinnerCleanup | undefined;
   let activeController: AbortController | undefined;
   let requestId = 0;
-  let currentSort = selectedSort;
 
   const refreshWinner = (sort: SortOption): void => {
     const currentRequestId = ++requestId;
@@ -1358,19 +1460,291 @@ export function renderApp(root: HTMLDivElement): void {
     });
   };
 
+  refreshWinner(selectedSort);
+}
+
+function renderArcApp(root: HTMLDivElement, selectedSort: SortOption): void {
+  const initialView = getSelectedView();
+  syncViewQuery(initialView);
+
+  root.innerHTML = `
+    <main class="page-shell page-shell--arc">
+      <header class="app-header">
+        <h1 class="app-header__title">Powerful Model Meme Tracker</h1>
+        ${createViewTabsMarkup(initialView)}
+      </header>
+      <div class="provider-chips" role="group" aria-label="Providers" data-provider-chips></div>
+      <section class="meme-stage" aria-label="Powerful Model Meme Tracker">
+        <div class="meme-canvas meme-canvas--arc" data-meme-canvas style="--canvas-width:${canvas.width}; --canvas-height:${canvas.height};">
+          <svg class="arc-baseline-layer" viewBox="0 0 ${viewBoxSize} ${viewBoxSize}" preserveAspectRatio="none" aria-hidden="true" focusable="false">
+            <path class="arc-baseline" d="${buildArcBaselinePath(viewBoxSize)}" />
+          </svg>
+          <div class="arc-nodes" data-arc-nodes></div>
+          <div
+            class="marker"
+            aria-label="Current most powerful model marker"
+            data-marker
+            hidden
+          >
+            <span>You&rsquo;re</span>
+            <span>here*</span>
+          </div>
+          <aside class="winner-tooltip" data-tooltip hidden></aside>
+        </div>
+        <p class="sr-only" aria-live="polite" data-live-status></p>
+      </section>
+      ${createSortControlMarkup(selectedSort)}
+    </main>
+  `;
+
+  const memeCanvas = root.querySelector<HTMLElement>('[data-meme-canvas]');
+  const nodesLayer = root.querySelector<HTMLElement>('[data-arc-nodes]');
+  const chipsContainer = root.querySelector<HTMLElement>('[data-provider-chips]');
+  const marker = root.querySelector<HTMLElement>('[data-marker]');
+  const tooltip = root.querySelector<HTMLElement>('[data-tooltip]');
+  const liveStatus = root.querySelector<HTMLElement>('[data-live-status]');
+  const sortStatus = root.querySelector<HTMLElement>('[data-sort-status]');
+  const sortSelect = root.querySelector<HTMLSelectElement>('[data-sort-select]');
+  const downloadButton = root.querySelector<HTMLButtonElement>('[data-download-meme]');
+  const tabButtons = Array.from(root.querySelectorAll<HTMLButtonElement>('[data-view-tab]'));
+
+  if (!memeCanvas || !nodesLayer || !chipsContainer || !marker || !tooltip || !liveStatus) {
+    return;
+  }
+
+  let view = initialView;
+  let currentSort = selectedSort;
+  const disabledProviders = new Set<ProviderId>();
+  let rankedModels: OpenRouterModel[] = [];
+  let fetching = false;
+  let fetchError: string | undefined;
+  let cleanupWinner: WinnerCleanup | undefined;
+  let activeController: AbortController | undefined;
+  let requestId = 0;
+
+  const getRoster = (): Provider[] =>
+    providersForView(view).filter((provider) => !disabledProviders.has(provider.id));
+
+  const setStatuses = (live: string, sort: string): void => {
+    liveStatus.textContent = live;
+    if (sortStatus) {
+      sortStatus.textContent = sort;
+    }
+  };
+
+  const renderChips = (): void => {
+    chipsContainer.innerHTML = createProviderChipsMarkup(view, disabledProviders);
+  };
+
+  const updateTabs = (): void => {
+    tabButtons.forEach((button) => {
+      const isActive = button.dataset.viewTab === view;
+      button.classList.toggle('view-tabs__tab--active', isActive);
+      button.setAttribute('aria-pressed', String(isActive));
+    });
+  };
+
+  const renderArc = (): void => {
+    cleanupWinner?.();
+    cleanupWinner = undefined;
+
+    const roster = getRoster();
+    const winner = selectArcWinner(roster, rankedModels);
+    const positions = computeArcPositions(roster.length);
+
+    nodesLayer.innerHTML = roster
+      .map((provider, index) =>
+        createArcNodeMarkup(
+          provider,
+          positions[index],
+          provider.id === winner?.provider.id,
+          Boolean(winner?.model),
+        ),
+      )
+      .join('');
+
+    tooltip.hidden = true;
+    tooltip.classList.remove('winner-tooltip--visible');
+    tooltip.removeAttribute('data-align');
+    tooltip.innerHTML = '';
+
+    if (!winner) {
+      marker.hidden = true;
+      memeCanvas.removeAttribute('data-winner-provider-id');
+      setStatuses(
+        'All providers are hidden. Turn a provider chip back on to place the marker.',
+        'No providers selected.',
+      );
+      return;
+    }
+
+    const winnerIndex = roster.findIndex((provider) => provider.id === winner.provider.id);
+    const winnerPosition = positions[winnerIndex];
+    const markerPosition = getArcMarkerPosition(winnerPosition);
+
+    marker.hidden = false;
+    marker.style.setProperty('--x', pct(markerPosition.x));
+    marker.style.setProperty('--y', pct(markerPosition.y));
+    memeCanvas.setAttribute('data-winner-provider-id', winner.provider.id);
+
+    if (winner.model) {
+      const winnerNode = nodesLayer.querySelector<HTMLElement>(
+        `[data-provider-id="${winner.provider.id}"]`,
+      );
+
+      tooltip.innerHTML = buildTooltipMarkup(winner.model);
+      tooltip.style.setProperty(
+        '--x',
+        pct(Math.max(0.2, Math.min(0.8, winnerPosition.x))),
+      );
+      tooltip.style.setProperty(
+        '--y',
+        pct(Math.min(0.78, winnerPosition.y + winnerPosition.width * 0.9)),
+      );
+      tooltip.dataset.align = 'center';
+
+      if (winnerNode) {
+        const showTooltip = (): void => {
+          tooltip.hidden = false;
+          requestAnimationFrame(() => {
+            tooltip.classList.add('winner-tooltip--visible');
+          });
+          winnerNode.classList.add('arc-node--focused');
+        };
+
+        const hideTooltip = (): void => {
+          tooltip.classList.remove('winner-tooltip--visible');
+          winnerNode.classList.remove('arc-node--focused');
+        };
+
+        winnerNode.addEventListener('pointerenter', showTooltip);
+        winnerNode.addEventListener('pointerleave', hideTooltip);
+        winnerNode.addEventListener('focus', showTooltip);
+        winnerNode.addEventListener('blur', hideTooltip);
+
+        cleanupWinner = () => {
+          winnerNode.removeEventListener('pointerenter', showTooltip);
+          winnerNode.removeEventListener('pointerleave', hideTooltip);
+          winnerNode.removeEventListener('focus', showTooltip);
+          winnerNode.removeEventListener('blur', hideTooltip);
+        };
+      }
+
+      const winnerName = winner.model.name ?? winner.model.id;
+      setStatuses(`${winnerName} is the current hype king.`, `Winner: ${winnerName}`);
+      return;
+    }
+
+    if (fetching) {
+      setStatuses('Fetching the latest model.', `Fetching ${currentSort}.`);
+      return;
+    }
+
+    if (fetchError) {
+      setStatuses(
+        `${fetchError} Showing ${winner.provider.label} as a fallback.`,
+        `Fetch failed. Marker on ${winner.provider.label} (fallback).`,
+      );
+      return;
+    }
+
+    setStatuses(
+      `No ranked model matches the current filters. Marker on ${winner.provider.label} (fallback).`,
+      `No ranked match. Marker on ${winner.provider.label} (fallback).`,
+    );
+  };
+
+  const refreshRanking = (sort: SortOption): void => {
+    const currentRequestId = ++requestId;
+    activeController?.abort();
+    activeController = new AbortController();
+    const controller = activeController;
+
+    fetching = true;
+    fetchError = undefined;
+    renderArc();
+
+    void (async () => {
+      try {
+        const response = await fetch(buildModelsUrl(sort), { signal: controller.signal });
+        if (!response.ok) {
+          throw new Error(`OpenRouter request failed with ${response.status}`);
+        }
+
+        const payload = (await response.json()) as { data?: OpenRouterModel[] };
+        if (controller.signal.aborted || currentRequestId !== requestId) {
+          return;
+        }
+
+        rankedModels = payload.data ?? [];
+        fetching = false;
+        renderArc();
+      } catch (error) {
+        if (error instanceof DOMException && error.name === 'AbortError') {
+          return;
+        }
+
+        if (currentRequestId !== requestId) {
+          return;
+        }
+
+        fetching = false;
+        fetchError =
+          error instanceof Error ? error.message : 'Unable to fetch the latest model.';
+        renderArc();
+      }
+    })();
+  };
+
+  tabButtons.forEach((button) => {
+    button.addEventListener('click', () => {
+      const nextView = button.dataset.viewTab ?? '';
+      if (!isViewId(nextView) || nextView === view) {
+        return;
+      }
+
+      view = nextView;
+      syncViewQuery(view);
+      updateTabs();
+      renderChips();
+      renderArc();
+    });
+  });
+
+  chipsContainer.addEventListener('click', (event) => {
+    const chip = (event.target as Element).closest<HTMLButtonElement>('[data-provider-chip]');
+    if (!chip) {
+      return;
+    }
+
+    const providerId = chip.dataset.providerChip as ProviderId | undefined;
+    if (!providerId) {
+      return;
+    }
+
+    if (disabledProviders.has(providerId)) {
+      disabledProviders.delete(providerId);
+    } else {
+      disabledProviders.add(providerId);
+    }
+
+    chip.setAttribute('aria-pressed', String(!disabledProviders.has(providerId)));
+    renderArc();
+  });
+
   sortSelect?.addEventListener('change', () => {
     const nextSort = sortSelect.value;
     if (!isSortOption(nextSort)) {
       sortSelect.value = defaultSortOption;
       syncSortQuery(defaultSortOption);
       currentSort = defaultSortOption;
-      refreshWinner(defaultSortOption);
+      refreshRanking(defaultSortOption);
       return;
     }
 
     syncSortQuery(nextSort);
     currentSort = nextSort;
-    refreshWinner(nextSort);
+    refreshRanking(nextSort);
   });
 
   downloadButton?.addEventListener('click', async () => {
@@ -1395,5 +1769,21 @@ export function renderApp(root: HTMLDivElement): void {
     }
   });
 
-  refreshWinner(selectedSort);
+  renderChips();
+  updateTabs();
+  refreshRanking(selectedSort);
+}
+
+export function renderApp(root: HTMLDivElement): void {
+  const searchParams = new URLSearchParams(window.location.search);
+  const editorMode = searchParams.get('editor') === '1';
+  const selectedSort = getSelectedSort();
+  syncSortQuery(selectedSort);
+
+  if (editorMode) {
+    renderClassicEditorApp(root, selectedSort);
+    return;
+  }
+
+  renderArcApp(root, selectedSort);
 }
