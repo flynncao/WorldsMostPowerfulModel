@@ -72,9 +72,17 @@ See: `.planning/PROJECT.md` (updated 2026-07-08)
 - `.planning/phases/03-hover-details-and-visual-verification/03-SUMMARY.md`
 - `.planning/phases/03-hover-details-and-visual-verification/03-VERIFICATION.md`
 
+### Quick Tasks Completed
+
+| # | Description | Date | Commit | Directory |
+|---|-------------|------|--------|-----------|
+| 260726-rpu | Arc redesign: region views, three-level filters, always-visible marker | 2026-07-26 | af37524 | [260726-rpu-arc-redesign-region-views-three-level-fi](./quick/260726-rpu-arc-redesign-region-views-three-level-fi/) |
+
 ## Next Action
 
 Run milestone audit or ship preparation against the completed v1 roadmap.
+
+Last activity: 2026-07-26 - Completed quick task 260726-rpu: Arc redesign: region views, three-level filters, always-visible marker (branch `feat/arc-redesign`)
 
 ---
 *State initialized: 2026-07-08*
