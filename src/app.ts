@@ -23,6 +23,9 @@ import {
   type ViewId,
 } from './config/providers';
 import {
+  arcControl,
+  arcEnd,
+  arcStart,
   buildArcBaselinePath,
   computeArcPositions,
   type ArcPosition,
@@ -637,7 +640,12 @@ function drawMarker(context: CanvasRenderingContext2D, modelKey: ModelKey): void
   context.restore();
 }
 
-async function renderMemePngBlob(winnerModelKey?: ModelKey): Promise<Blob> {
+/**
+ * Classic 5-model grid export. Retained for the classic meme path but no
+ * longer reachable from the download button — the arc view export
+ * (renderArcPngBlob) replaced it.
+ */
+export async function renderMemePngBlob(winnerModelKey?: ModelKey): Promise<Blob> {
   const exportCanvas = document.createElement('canvas');
   exportCanvas.width = canvas.width;
   exportCanvas.height = canvas.height;
@@ -672,6 +680,126 @@ async function renderMemePngBlob(winnerModelKey?: ModelKey): Promise<Blob> {
   });
 }
 
+const arcWinnerScale = 1.28;
+
+function drawArcMarker(context: CanvasRenderingContext2D, position: ArcPosition): void {
+  const markerPosition = getArcMarkerPosition(position);
+  const x = markerPosition.x * canvas.width;
+  const y = markerPosition.y * canvas.height;
+  const fontSize = 26;
+  const lineHeight = fontSize * 0.92;
+  const lines = ["You're", 'here*'];
+
+  context.save();
+  context.font = `800 ${fontSize}px Arial, Helvetica, sans-serif`;
+  context.textAlign = 'center';
+  context.textBaseline = 'middle';
+  context.lineJoin = 'round';
+  context.fillStyle = '#ef3b2d';
+  context.strokeStyle = 'rgba(255, 255, 255, 0.65)';
+  context.lineWidth = 2;
+  lines.forEach((line, index) => {
+    const lineY = y + (index - (lines.length - 1) / 2) * lineHeight;
+    context.strokeText(line, x, lineY);
+    context.fillText(line, x, lineY);
+  });
+  context.restore();
+}
+
+async function renderArcPngBlob(
+  roster: Provider[],
+  winnerProviderId?: ProviderId,
+): Promise<Blob> {
+  const exportCanvas = document.createElement('canvas');
+  exportCanvas.width = canvas.width;
+  exportCanvas.height = canvas.height;
+  const context = exportCanvas.getContext('2d');
+
+  if (!context) {
+    throw new Error('Canvas export is not supported.');
+  }
+
+  context.fillStyle = '#ffffff';
+  context.fillRect(0, 0, canvas.width, canvas.height);
+
+  context.save();
+  context.strokeStyle = '#111111';
+  context.lineWidth = 6;
+  context.lineCap = 'round';
+  context.beginPath();
+  context.moveTo(arcStart.x * canvas.width, arcStart.y * canvas.height);
+  context.quadraticCurveTo(
+    arcControl.x * canvas.width,
+    arcControl.y * canvas.height,
+    arcEnd.x * canvas.width,
+    arcEnd.y * canvas.height,
+  );
+  context.stroke();
+  context.restore();
+
+  const positions = computeArcPositions(roster.length);
+  const images = await Promise.all(roster.map((provider) => loadImage(provider.assetPath)));
+  let winnerPosition: ArcPosition | undefined;
+
+  roster.forEach((provider, index) => {
+    const position = positions[index];
+    const image = images[index];
+    const isWinner = provider.id === winnerProviderId;
+    const nodeWidth = position.width * canvas.width * (isWinner ? arcWinnerScale : 1);
+    const imageHeight = nodeWidth * (image.naturalHeight / image.naturalWidth);
+    const x = position.x * canvas.width;
+    const y = position.y * canvas.height;
+
+    if (isWinner) {
+      winnerPosition = position;
+    }
+
+    context.drawImage(image, x - nodeWidth / 2, y - imageHeight / 2, nodeWidth, imageHeight);
+
+    context.save();
+    context.fillStyle = '#111111';
+    context.textAlign = 'center';
+    context.textBaseline = 'top';
+    const labelFontSize = isWinner ? 14 : 11;
+    context.font = `700 ${labelFontSize}px Arial, Helvetica, sans-serif`;
+    const labelTop = y + imageHeight / 2 + 4;
+    context.fillText(provider.label, x, labelTop);
+
+    if (isWinner) {
+      const subtitleWidth = 130;
+      const subtitleFontSize = 12;
+      const subtitleLineHeight = subtitleFontSize * 1.1;
+      context.font = `800 ${subtitleFontSize}px Arial, Helvetica, sans-serif`;
+      const lines = wrapCanvasText(context, sharedSubtitle, subtitleWidth);
+      lines.forEach((line, lineIndex) => {
+        context.fillText(
+          line,
+          x,
+          labelTop + labelFontSize + 5 + lineIndex * subtitleLineHeight,
+          subtitleWidth,
+        );
+      });
+    }
+
+    context.restore();
+  });
+
+  if (winnerPosition) {
+    drawArcMarker(context, winnerPosition);
+  }
+
+  return new Promise((resolve, reject) => {
+    exportCanvas.toBlob((blob) => {
+      if (!blob) {
+        reject(new Error('Unable to prepare image.'));
+        return;
+      }
+
+      resolve(blob);
+    }, 'image/png');
+  });
+}
+
 function downloadBlob(blob: Blob, filename: string): void {
   const objectUrl = URL.createObjectURL(blob);
   const link = document.createElement('a');
@@ -683,7 +811,11 @@ function downloadBlob(blob: Blob, filename: string): void {
   URL.revokeObjectURL(objectUrl);
 }
 
-function getWinnerModelKeyForExport(root: HTMLDivElement): ModelKey | undefined {
+/**
+ * Classic ModelKey-based export lookup. Retained alongside renderMemePngBlob;
+ * the arc download path resolves winners by provider id instead.
+ */
+export function getWinnerModelKeyForExport(root: HTMLDivElement): ModelKey | undefined {
   const memeCanvas = root.querySelector<HTMLElement>('[data-meme-canvas]');
   const winnerModelKey = memeCanvas?.dataset.winnerModelKey;
 
@@ -1754,8 +1886,10 @@ function renderArcApp(root: HTMLDivElement, selectedSort: SortOption): void {
     }
 
     try {
-      const blob = await renderMemePngBlob(getWinnerModelKeyForExport(root));
-      downloadBlob(blob, `powerful-model-meme-${currentSort}.png`);
+      const roster = getRoster();
+      const winner = selectArcWinner(roster, rankedModels);
+      const blob = await renderArcPngBlob(roster, winner?.provider.id);
+      downloadBlob(blob, `powerful-model-arc-${view}-${currentSort}.png`);
       if (sortStatus) {
         sortStatus.textContent = 'Image downloaded.';
       }
