@@ -11,16 +11,16 @@
 
 一个快速的单页梗图追踪器，用红色的 "You're here*" 标记指出当前来自主要实验室的高排名 AI 模型。
 
-应用会在页面加载时请求 OpenRouter 公共模型端点，对追踪的 provider 进行排名，并在一条弧线排布的 provider logo 上标出赢家：没有仪表盘，没有爬虫，也没有对比表。
+应用会在页面加载时请求 OpenRouter 公共模型端点，对追踪的 provider 进行排名，并在经典圆环梗图中标出赢家：没有仪表盘，没有爬虫，也没有对比表。
 
 ## 功能
 
-- **弧线布局**：默认视图渲染一条动态计算的弧线，排布全部 10 个追踪 provider 的 logo（取代旧的固定 5 模型网格）。
-- **地区视图**：**All models** / **US models** / **Chinese models** 标签页过滤弧线，并同步到 `?view=all|us|cn`（默认 `all`）。
+- **圆环梗图布局**：默认视图沿用 main 分支的经典视觉，并扩展为包含全部 10 个 provider logo 和顺时针箭头的真正圆环。
+- **地区视图**：**All models** / **US models** / **Chinese models** 控件过滤圆环，并同步到 `?view=all|us|cn`（默认 `all`）。
 - **三级过滤**：地区标签页 → provider 芯片（切换单个 provider，无需重新请求）→ 排名指标选择器（重新请求并重新排名，同步到 `?sort=`）。
 - **始终可见的标记**：红色标记落在活动名单中作者排名最高的模型上；如果没有匹配（或请求失败），则回退到第一个可见 provider —— 只有所有芯片都关闭时标记才会隐藏。
 - **悬停详情**：在有排名数据时显示获胜模型的 id、输入/输出模态和 token 价格。
-- **PNG 下载**：将当前弧线视图（基线、可见 provider、赢家上的红色标记）导出为 `powerful-model-arc-{view}-{sort}.png`。
+- **PNG 下载**：将当前圆环梗图（可见 provider、箭头和赢家红色标记）导出为 `powerful-model-meme-{view}-{sort}.png`。
 - **可编辑布局**：本地 `?editor=1` 模式仍然渲染经典 5 模型梗图，箭头/模型编辑功能保持不变。
 - **静态部署**：Vite 构建产物可部署到任意静态站点托管服务。
 
@@ -72,7 +72,7 @@ npm run preview
 http://localhost:5173/?editor=1
 ```
 
-编辑器模式仍然渲染经典 5 模型梗图（箭头 + 固定网格），而不是弧线视图。
+编辑器模式保留 main 分支原有的经典 5 模型梗图和编辑器界面。
 
 编辑器支持两种模式：
 
@@ -125,11 +125,11 @@ https://openrouter.ai/api/v1/models?sort=coding-high-to-low&model_authors=openai
 │   ├── memes/              # 应用和 README 使用的参考梗图
 │   └── popular_models/     # 浏览器可访问的模型 logo 资源
 ├── src/
-│   ├── app.ts              # 弧线视图、过滤器、OpenRouter 请求、导出、编辑器逻辑
-│   ├── styles.css          # 弧线布局、页面框架、编辑器控件、响应式规则
+│   ├── app.ts              # 圆环视图、过滤器、OpenRouter 请求、导出、编辑器逻辑
+│   ├── styles.css          # 圆环布局、经典页面框架、编辑器控件、响应式规则
 │   └── config/
 │       ├── anchors.ts      # 经典梗图模型元数据（编辑器模式）
-│       ├── arcLayout.ts    # 弧线位置计算和 SVG 基线 path 构建
+│       ├── circleLayout.ts # 圆环位置、箭头和标记计算
 │       ├── arrow-paths.json
 │       ├── arrowPaths.ts   # 箭头类型和 SVG path 辅助函数
 │       ├── canvas.ts
@@ -151,12 +151,12 @@ https://openrouter.ai/api/v1/models?sort=coding-high-to-low&model_authors=openai
 
 ### 添加新的 Provider
 
-要在弧线上追踪新的 provider：
+要在圆环上追踪新的 provider：
 
 1. 在 `public/companies/` 下添加 logo。
-2. 在 `src/config/providers.ts` 中添加注册表条目 —— `id` 必须等于 OpenRouter 作者 slug，注册表顺序同时决定弧线排布顺序和回退优先级。
+2. 在 `src/config/providers.ts` 中添加注册表条目 —— `id` 必须等于 OpenRouter 作者 slug，注册表顺序同时决定顺时针排布顺序和回退优先级。
 
-弧线位置由索引/数量动态计算，无需手动调整布局。
+圆环位置和连接箭头会根据当前活动 provider 数量动态计算，无需手动调整布局。
 
 ## 部署
 

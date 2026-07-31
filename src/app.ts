@@ -23,14 +23,12 @@ import {
   type ViewId,
 } from './config/providers';
 import {
-  arcControl,
-  arcEnd,
-  arcStage,
-  arcStart,
-  buildArcBaselinePath,
-  computeArcPositions,
-  type ArcPosition,
-} from './config/arcLayout';
+  buildCircleArrowPaths,
+  circleStage,
+  computeCirclePositions,
+  getCircleMarkerPosition,
+  type CirclePosition,
+} from './config/circleLayout';
 
 const modelOrder: ModelKey[] = ['chatgpt', 'grok', 'deepseek', 'gemini', 'claude'];
 const sharedSubtitle = "Introducing the world's most powerful model";
@@ -207,9 +205,21 @@ function createArrowMarkup(curves: ArrowCurve[]): string {
     .join('');
 }
 
-function createSortControlMarkup(selectedSort: SortOption): string {
+function createSortControlMarkup(selectedSort: SortOption, activeView?: ViewId): string {
   return `
     <aside class="sort-panel" aria-label="Model ranking controls">
+      ${
+        activeView
+          ? `<div class="sort-panel__field">
+              <span class="sort-panel__label">Region</span>
+              ${createViewTabsMarkup(activeView)}
+            </div>
+            <div class="sort-panel__field">
+              <span class="sort-panel__label">Models</span>
+              <div class="provider-chips" role="group" aria-label="Providers" data-provider-chips></div>
+            </div>`
+          : ''
+      }
       <label class="sort-panel__field">
         <span class="sort-panel__label">Sort method</span>
         <span class="sort-panel__select-shell">
@@ -263,10 +273,13 @@ function createProviderChipsMarkup(view: ViewId, disabledProviders: ReadonlySet<
     .join('');
 }
 
-function createArcNodeMarkup(
+function providerNeedsTextLabel(provider: Provider): boolean {
+  return !provider.assetPath.startsWith('/popular_models/') && provider.id !== 'xiaomi';
+}
+
+function createCircleNodeMarkup(
   provider: Provider,
-  position: ArcPosition,
-  index: number,
+  position: CirclePosition,
   isWinner: boolean,
   hasRankedPayload: boolean,
 ): string {
@@ -274,27 +287,27 @@ function createArcNodeMarkup(
 
   return `
     <article
-      class="arc-node${isWinner ? ' arc-node--winner' : ''}"
+      class="circle-node${isWinner ? ' circle-node--winner' : ''}"
       data-provider-id="${provider.id}"
-      style="--x:${pct(position.x)}; --y:${pct(position.y)}; --w:${pct(position.width)}; --delay:${index * 45}ms;"
+      style="--x:${pct(position.x)}; --y:${pct(position.y)}; --w:${pct(position.width)};"
       tabindex="${focusable ? 0 : -1}"
       aria-disabled="${focusable ? 'false' : 'true'}"
     >
-      <img class="arc-node__logo" src="${provider.assetPath}" alt="${provider.alt}" />
-      <span class="arc-node__label">${provider.label}</span>
+      <img class="circle-node__logo" src="${provider.assetPath}" alt="${provider.alt}" />
+      ${providerNeedsTextLabel(provider) ? `<span class="circle-node__label">${provider.label}</span>` : ''}
     </article>
   `;
 }
 
-type ArcWinner = {
+type CircleWinner = {
   provider: Provider;
   model?: OpenRouterModel;
 };
 
-function selectArcWinner(
+function selectCircleWinner(
   roster: Provider[],
   rankedModels: OpenRouterModel[],
-): ArcWinner | undefined {
+): CircleWinner | undefined {
   if (roster.length === 0) {
     return undefined;
   }
@@ -312,20 +325,6 @@ function selectArcWinner(
   }
 
   return { provider: roster[0] };
-}
-
-function getArcMarkerPosition(position: ArcPosition): { x: number; y: number } {
-  // position.width is a fraction of the stage WIDTH; the marker offset is
-  // vertical, so convert through the 16:10 stage aspect before subtracting.
-  // The marker sits above the scaled winner tile, pushed diagonally outward
-  // so it never collides with the headline when a large tile lands high on
-  // the arc.
-  const tileHalfHeight =
-    (position.width * arcWinnerScale * (arcStage.width / arcStage.height)) / 2;
-  return {
-    x: Math.max(0.06, Math.min(0.94, position.x + (position.x - 0.5) * 0.22)),
-    y: Math.max(0.13, position.y - tileHalfHeight - 0.115),
-  };
 }
 
 function createEditorPanelMarkup(curves: ArrowCurve[]): string {
@@ -648,11 +647,7 @@ function drawMarker(context: CanvasRenderingContext2D, modelKey: ModelKey): void
   context.restore();
 }
 
-/**
- * Classic 5-model grid export. Retained for the classic meme path but no
- * longer reachable from the download button — the arc view export
- * (renderArcPngBlob) replaced it.
- */
+/** Classic five-model export retained for the layout editor preview. */
 export async function renderMemePngBlob(winnerModelKey?: ModelKey): Promise<Blob> {
   const exportCanvas = document.createElement('canvas');
   exportCanvas.width = canvas.width;
@@ -688,13 +683,13 @@ export async function renderMemePngBlob(winnerModelKey?: ModelKey): Promise<Blob
   });
 }
 
-const arcWinnerScale = 1.3;
+const circleWinnerScale = 1.12;
 
-function drawArcMarker(context: CanvasRenderingContext2D, position: ArcPosition): void {
-  const markerPosition = getArcMarkerPosition(position);
-  const x = markerPosition.x * arcStage.width;
-  const y = markerPosition.y * arcStage.height;
-  const fontSize = 58;
+function drawCircleMarker(context: CanvasRenderingContext2D, position: CirclePosition): void {
+  const markerPosition = getCircleMarkerPosition(position);
+  const x = markerPosition.x * circleStage.width;
+  const y = markerPosition.y * circleStage.height;
+  const fontSize = 46;
   const lineHeight = fontSize * 0.92;
   const lines = ["You're", 'here*'];
 
@@ -716,63 +711,40 @@ function drawArcMarker(context: CanvasRenderingContext2D, position: ArcPosition)
   context.restore();
 }
 
-function drawArcProviderTile(
+function drawCircleProvider(
   context: CanvasRenderingContext2D,
   image: HTMLImageElement,
-  label: string,
-  position: ArcPosition,
+  provider: Provider,
+  position: CirclePosition,
   isWinner: boolean,
 ): void {
-  const tileSize = position.width * arcStage.width * (isWinner ? arcWinnerScale : 1);
-  const x = position.x * arcStage.width;
-  const y = position.y * arcStage.height;
-  const tileLeft = x - tileSize / 2;
-  const tileTop = y - tileSize / 2;
-  const radius = tileSize * 0.22;
-
-  context.save();
-  context.beginPath();
-  context.roundRect(tileLeft, tileTop, tileSize, tileSize, radius);
-  context.fillStyle = '#ffffff';
-  context.fill();
-  context.strokeStyle = isWinner ? '#0a0a0a' : '#e5e5e5';
-  context.lineWidth = isWinner ? 4 : 2;
-  context.stroke();
-
-  const contentSize = tileSize * 0.72;
-  const scale = Math.min(contentSize / image.naturalWidth, contentSize / image.naturalHeight);
+  const boxSize = position.width * circleStage.width * (isWinner ? circleWinnerScale : 1);
+  const x = position.x * circleStage.width;
+  const y = position.y * circleStage.height;
+  const scale = Math.min(boxSize / image.naturalWidth, boxSize / image.naturalHeight);
   const drawWidth = image.naturalWidth * scale;
   const drawHeight = image.naturalHeight * scale;
   context.drawImage(image, x - drawWidth / 2, y - drawHeight / 2, drawWidth, drawHeight);
-  context.restore();
 
-  context.save();
-  context.textAlign = 'center';
-  context.textBaseline = 'top';
-  const labelFontSize = isWinner ? 26 : 21;
-  context.fillStyle = isWinner ? '#0a0a0a' : '#737373';
-  context.font = `${isWinner ? 700 : 600} ${labelFontSize}px Arial, Helvetica, sans-serif`;
-  context.fillText(label, x, y + tileSize / 2 + 12);
-  context.restore();
+  if (providerNeedsTextLabel(provider)) {
+    context.save();
+    context.textAlign = 'center';
+    context.textBaseline = 'top';
+    const labelFontSize = isWinner ? 22 : 19;
+    context.fillStyle = '#111111';
+    context.font = `${isWinner ? 800 : 700} ${labelFontSize}px Arial, Helvetica, sans-serif`;
+    context.fillText(provider.label, x, y + drawHeight / 2 + 8);
+    context.restore();
+  }
 }
 
-function drawArcHeadline(context: CanvasRenderingContext2D): void {
-  context.save();
-  context.textAlign = 'center';
-  context.textBaseline = 'top';
-  context.fillStyle = '#111111';
-  context.font = `800 40px Arial, Helvetica, sans-serif`;
-  context.fillText(sharedSubtitle, arcStage.width / 2, arcStage.height * 0.05);
-  context.restore();
-}
-
-async function renderArcPngBlob(
+async function renderCirclePngBlob(
   roster: Provider[],
   winnerProviderId?: ProviderId,
 ): Promise<Blob> {
   const exportCanvas = document.createElement('canvas');
-  exportCanvas.width = arcStage.width;
-  exportCanvas.height = arcStage.height;
+  exportCanvas.width = circleStage.width;
+  exportCanvas.height = circleStage.height;
   const context = exportCanvas.getContext('2d');
 
   if (!context) {
@@ -780,28 +752,40 @@ async function renderArcPngBlob(
   }
 
   context.fillStyle = '#ffffff';
-  context.fillRect(0, 0, arcStage.width, arcStage.height);
-  drawArcHeadline(context);
+  context.fillRect(0, 0, circleStage.width, circleStage.height);
+
+  const positions = computeCirclePositions(roster.length);
+  const arrows = buildCircleArrowPaths(positions, circleStage.width);
 
   context.save();
-  context.strokeStyle = '#d4d4d4';
-  context.lineWidth = 5;
+  context.strokeStyle = '#111111';
+  context.fillStyle = '#111111';
+  context.lineWidth = 10;
   context.lineCap = 'round';
-  context.setLineDash([2, 24]);
-  context.beginPath();
-  context.moveTo(arcStart.x * arcStage.width, arcStart.y * arcStage.height);
-  context.quadraticCurveTo(
-    arcControl.x * arcStage.width,
-    arcControl.y * arcStage.height,
-    arcEnd.x * arcStage.width,
-    arcEnd.y * arcStage.height,
-  );
-  context.stroke();
+  arrows.forEach((arrow) => {
+    context.stroke(new Path2D(arrow.path));
+    const directionX = -Math.sin(arrow.endAngle);
+    const directionY = Math.cos(arrow.endAngle);
+    const normalX = -directionY;
+    const normalY = directionX;
+    const size = 20;
+    context.beginPath();
+    context.moveTo(arrow.endX + directionX * size, arrow.endY + directionY * size);
+    context.lineTo(
+      arrow.endX - directionX * size * 0.45 + normalX * size * 0.6,
+      arrow.endY - directionY * size * 0.45 + normalY * size * 0.6,
+    );
+    context.lineTo(
+      arrow.endX - directionX * size * 0.45 - normalX * size * 0.6,
+      arrow.endY - directionY * size * 0.45 - normalY * size * 0.6,
+    );
+    context.closePath();
+    context.fill();
+  });
   context.restore();
 
-  const positions = computeArcPositions(roster.length);
   const images = await Promise.all(roster.map((provider) => loadImage(provider.assetPath)));
-  let winnerPosition: ArcPosition | undefined;
+  let winnerPosition: CirclePosition | undefined;
 
   roster.forEach((provider, index) => {
     const isWinner = provider.id === winnerProviderId;
@@ -809,19 +793,19 @@ async function renderArcPngBlob(
       winnerPosition = positions[index];
       return;
     }
-    drawArcProviderTile(context, images[index], provider.label, positions[index], false);
+    drawCircleProvider(context, images[index], provider, positions[index], false);
   });
 
   const winnerIndex = roster.findIndex((provider) => provider.id === winnerProviderId);
   if (winnerIndex >= 0 && winnerPosition) {
-    drawArcProviderTile(
+    drawCircleProvider(
       context,
       images[winnerIndex],
-      roster[winnerIndex].label,
+      roster[winnerIndex],
       winnerPosition,
       true,
     );
-    drawArcMarker(context, winnerPosition);
+    drawCircleMarker(context, winnerPosition);
   }
 
   return new Promise((resolve, reject) => {
@@ -847,10 +831,7 @@ function downloadBlob(blob: Blob, filename: string): void {
   URL.revokeObjectURL(objectUrl);
 }
 
-/**
- * Classic ModelKey-based export lookup. Retained alongside renderMemePngBlob;
- * the arc download path resolves winners by provider id instead.
- */
+/** Classic ModelKey-based export lookup retained for the editor path. */
 export function getWinnerModelKeyForExport(root: HTMLDivElement): ModelKey | undefined {
   const memeCanvas = root.querySelector<HTMLElement>('[data-meme-canvas]');
   const winnerModelKey = memeCanvas?.dataset.winnerModelKey;
@@ -1631,24 +1612,23 @@ function renderClassicEditorApp(root: HTMLDivElement, selectedSort: SortOption):
   refreshWinner(selectedSort);
 }
 
-function renderArcApp(root: HTMLDivElement, selectedSort: SortOption): void {
+function renderCircleApp(root: HTMLDivElement, selectedSort: SortOption): void {
   const initialView = getSelectedView();
   syncViewQuery(initialView);
 
   root.innerHTML = `
-    <main class="page-shell page-shell--arc">
-      <header class="app-header">
-        <h1 class="app-header__title">Powerful Model Meme Tracker</h1>
-        ${createViewTabsMarkup(initialView)}
-      </header>
-      <div class="provider-chips" role="group" aria-label="Providers" data-provider-chips></div>
+    <main class="page-shell">
       <section class="meme-stage" aria-label="Powerful Model Meme Tracker">
-        <div class="meme-canvas meme-canvas--arc" data-meme-canvas style="--canvas-width:${arcStage.width}; --canvas-height:${arcStage.height};">
-          <svg class="arc-baseline-layer" viewBox="0 0 ${viewBoxSize} ${viewBoxSize}" preserveAspectRatio="none" aria-hidden="true" focusable="false">
-            <path class="arc-baseline" d="${buildArcBaselinePath(viewBoxSize)}" />
+        <div class="meme-canvas meme-canvas--circle" data-meme-canvas style="--canvas-width:${circleStage.width}; --canvas-height:${circleStage.height};">
+          <svg class="circle-arrow-layer" viewBox="0 0 ${viewBoxSize} ${viewBoxSize}" aria-hidden="true" focusable="false">
+            <defs>
+              <marker id="circle-arrowhead" viewBox="0 0 24 24" markerWidth="4.8" markerHeight="4.8" refX="18" refY="12" orient="auto" markerUnits="strokeWidth">
+                <path d="M 3 3 L 22 12 L 3 21 C 8 15.5 8 8.5 3 3 Z" fill="#111111" />
+              </marker>
+            </defs>
+            <g data-circle-arrows></g>
           </svg>
-          <p class="arc-headline">${sharedSubtitle}</p>
-          <div class="arc-nodes" data-arc-nodes></div>
+          <div class="circle-nodes" data-circle-nodes></div>
           <div
             class="marker"
             aria-label="Current most powerful model marker"
@@ -1662,12 +1642,13 @@ function renderArcApp(root: HTMLDivElement, selectedSort: SortOption): void {
         </div>
         <p class="sr-only" aria-live="polite" data-live-status></p>
       </section>
-      ${createSortControlMarkup(selectedSort)}
+      ${createSortControlMarkup(selectedSort, initialView)}
     </main>
   `;
 
   const memeCanvas = root.querySelector<HTMLElement>('[data-meme-canvas]');
-  const nodesLayer = root.querySelector<HTMLElement>('[data-arc-nodes]');
+  const nodesLayer = root.querySelector<HTMLElement>('[data-circle-nodes]');
+  const arrowsLayer = root.querySelector<SVGGElement>('[data-circle-arrows]');
   const chipsContainer = root.querySelector<HTMLElement>('[data-provider-chips]');
   const marker = root.querySelector<HTMLElement>('[data-marker]');
   const tooltip = root.querySelector<HTMLElement>('[data-tooltip]');
@@ -1677,7 +1658,7 @@ function renderArcApp(root: HTMLDivElement, selectedSort: SortOption): void {
   const downloadButton = root.querySelector<HTMLButtonElement>('[data-download-meme]');
   const tabButtons = Array.from(root.querySelectorAll<HTMLButtonElement>('[data-view-tab]'));
 
-  if (!memeCanvas || !nodesLayer || !chipsContainer || !marker || !tooltip || !liveStatus) {
+  if (!memeCanvas || !nodesLayer || !arrowsLayer || !chipsContainer || !marker || !tooltip || !liveStatus) {
     return;
   }
 
@@ -1713,20 +1694,26 @@ function renderArcApp(root: HTMLDivElement, selectedSort: SortOption): void {
     });
   };
 
-  const renderArc = (): void => {
+  const renderCircle = (): void => {
     cleanupWinner?.();
     cleanupWinner = undefined;
 
     const roster = getRoster();
-    const winner = selectArcWinner(roster, rankedModels);
-    const positions = computeArcPositions(roster.length);
+    const winner = selectCircleWinner(roster, rankedModels);
+    const positions = computeCirclePositions(roster.length);
+
+    arrowsLayer.innerHTML = buildCircleArrowPaths(positions, viewBoxSize)
+      .map(
+        (arrow) =>
+          `<path class="circle-arrow" data-circle-arrow="${arrow.id}" d="${arrow.path}" marker-end="url(#circle-arrowhead)" />`,
+      )
+      .join('');
 
     nodesLayer.innerHTML = roster
       .map((provider, index) =>
-        createArcNodeMarkup(
+        createCircleNodeMarkup(
           provider,
           positions[index],
-          index,
           provider.id === winner?.provider.id,
           Boolean(winner?.model),
         ),
@@ -1750,7 +1737,7 @@ function renderArcApp(root: HTMLDivElement, selectedSort: SortOption): void {
 
     const winnerIndex = roster.findIndex((provider) => provider.id === winner.provider.id);
     const winnerPosition = positions[winnerIndex];
-    const markerPosition = getArcMarkerPosition(winnerPosition);
+    const markerPosition = getCircleMarkerPosition(winnerPosition);
 
     marker.hidden = false;
     marker.style.setProperty('--x', pct(markerPosition.x));
@@ -1779,12 +1766,12 @@ function renderArcApp(root: HTMLDivElement, selectedSort: SortOption): void {
           requestAnimationFrame(() => {
             tooltip.classList.add('winner-tooltip--visible');
           });
-          winnerNode.classList.add('arc-node--focused');
+          winnerNode.classList.add('circle-node--focused');
         };
 
         const hideTooltip = (): void => {
           tooltip.classList.remove('winner-tooltip--visible');
-          winnerNode.classList.remove('arc-node--focused');
+          winnerNode.classList.remove('circle-node--focused');
         };
 
         winnerNode.addEventListener('pointerenter', showTooltip);
@@ -1832,7 +1819,7 @@ function renderArcApp(root: HTMLDivElement, selectedSort: SortOption): void {
 
     fetching = true;
     fetchError = undefined;
-    renderArc();
+    renderCircle();
 
     void (async () => {
       try {
@@ -1848,7 +1835,7 @@ function renderArcApp(root: HTMLDivElement, selectedSort: SortOption): void {
 
         rankedModels = payload.data ?? [];
         fetching = false;
-        renderArc();
+        renderCircle();
       } catch (error) {
         if (error instanceof DOMException && error.name === 'AbortError') {
           return;
@@ -1861,7 +1848,7 @@ function renderArcApp(root: HTMLDivElement, selectedSort: SortOption): void {
         fetching = false;
         fetchError =
           error instanceof Error ? error.message : 'Unable to fetch the latest model.';
-        renderArc();
+        renderCircle();
       }
     })();
   };
@@ -1877,7 +1864,7 @@ function renderArcApp(root: HTMLDivElement, selectedSort: SortOption): void {
       syncViewQuery(view);
       updateTabs();
       renderChips();
-      renderArc();
+      renderCircle();
     });
   });
 
@@ -1899,7 +1886,7 @@ function renderArcApp(root: HTMLDivElement, selectedSort: SortOption): void {
     }
 
     chip.setAttribute('aria-pressed', String(!disabledProviders.has(providerId)));
-    renderArc();
+    renderCircle();
   });
 
   sortSelect?.addEventListener('change', () => {
@@ -1925,9 +1912,9 @@ function renderArcApp(root: HTMLDivElement, selectedSort: SortOption): void {
 
     try {
       const roster = getRoster();
-      const winner = selectArcWinner(roster, rankedModels);
-      const blob = await renderArcPngBlob(roster, winner?.provider.id);
-      downloadBlob(blob, `powerful-model-arc-${view}-${currentSort}.png`);
+      const winner = selectCircleWinner(roster, rankedModels);
+      const blob = await renderCirclePngBlob(roster, winner?.provider.id);
+      downloadBlob(blob, `powerful-model-meme-${view}-${currentSort}.png`);
       if (sortStatus) {
         sortStatus.textContent = 'Image downloaded.';
       }
@@ -1957,5 +1944,5 @@ export function renderApp(root: HTMLDivElement): void {
     return;
   }
 
-  renderArcApp(root, selectedSort);
+  renderCircleApp(root, selectedSort);
 }

@@ -13,16 +13,16 @@
 
 A fast single-page meme tracker that places the red "You're here*" marker on the current high-ranked AI model from major labs.
 
-The app fetches OpenRouter's public models endpoint on page load, ranks the tracked providers, and marks the winner on a curved arc of provider logos: no dashboard, no crawler, no comparison table.
+The app fetches OpenRouter's public models endpoint on page load, ranks the tracked providers, and marks the winner on a classic circular meme of provider logos: no dashboard, no crawler, no comparison table.
 
 ## Features
 
-- **Arc layout**: the default view renders a dynamically computed curved arc of all 10 tracked provider logos (replacing the old fixed 5-model grid).
-- **Region views**: tabs for **All models** / **US models** / **Chinese models** filter the arc and sync to `?view=all|us|cn` (default `all`).
+- **Circular meme layout**: the default view expands the original main-branch visual into a true circle of all 10 tracked provider logos and clockwise arrows.
+- **Region views**: controls for **All models** / **US models** / **Chinese models** filter the circle and sync to `?view=all|us|cn` (default `all`).
 - **Three-level filters**: region tabs → provider chips (toggle individual providers without refetching) → ranking metric select (refetches and re-ranks, synced to `?sort=`).
 - **Always-visible marker**: the red marker lands on the first ranked model whose author is in the active roster; if nothing matches (or the fetch fails), it falls back to the first visible provider — it is only hidden when every chip is off.
 - **Hover details**: shows the winning model's id, modalities, and token pricing when ranked data exists.
-- **PNG download**: exports the current arc view (baseline, visible providers, red marker on the winner) as `powerful-model-arc-{view}-{sort}.png`.
+- **PNG download**: exports the current circular meme (visible providers, arrows, and red winner marker) as `powerful-model-meme-{view}-{sort}.png`.
 - **Editable layout**: local `?editor=1` mode still renders the classic 5-model meme with arrow/model editing, unchanged.
 - **Static deployable**: Vite build output can be hosted by any static web host.
 
@@ -74,7 +74,7 @@ Open the editor with:
 http://localhost:5173/?editor=1
 ```
 
-Editor mode still renders the classic 5-model meme (arrows + fixed grid) rather than the arc view.
+Editor mode retains the original main-branch 5-model meme and editor interface.
 
 The editor supports two modes:
 
@@ -127,11 +127,11 @@ If no ranked model matches the active roster (or the request fails), the marker 
 │   ├── memes/              # Reference meme image used by the app/readme
 │   └── popular_models/     # Browser-served model logo assets
 ├── src/
-│   ├── app.ts              # Arc view, filters, OpenRouter fetch, export, editor logic
-│   ├── styles.css          # Arc layout, page chrome, editor controls, responsive rules
+│   ├── app.ts              # Circular view, filters, OpenRouter fetch, export, editor logic
+│   ├── styles.css          # Circular layout, classic page shell, editor controls, responsive rules
 │   └── config/
 │       ├── anchors.ts      # Classic-meme model metadata (editor mode)
-│       ├── arcLayout.ts    # Arc position math and SVG baseline path builder
+│       ├── circleLayout.ts # Circular position, arrow, and marker calculations
 │       ├── arrow-paths.json
 │       ├── arrowPaths.ts   # Arrow types and SVG path helpers
 │       ├── canvas.ts
@@ -153,12 +153,12 @@ Use `?editor=1`, switch to **Models**, drag each group, adjust width, and save. 
 
 ### Add Another Provider
 
-To track a new provider on the arc:
+To track a new provider on the circle:
 
 1. Add a logo under `public/companies/`.
-2. Add a registry entry in `src/config/providers.ts` — the `id` must equal the OpenRouter author slug, and the registry order defines both arc placement and fallback priority.
+2. Add a registry entry in `src/config/providers.ts` — the `id` must equal the OpenRouter author slug, and the registry order defines both clockwise placement and fallback priority.
 
-The arc positions are computed from index/count, so no layout tuning is required.
+Circle positions and connecting arrows are computed from the active provider count, so no layout tuning is required.
 
 ## Deployment
 

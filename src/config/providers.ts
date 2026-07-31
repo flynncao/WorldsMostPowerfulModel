@@ -24,7 +24,7 @@ export type ViewId = 'all' | 'us' | 'cn';
 
 /**
  * Provider registry. Order matters:
- * - it defines arc placement order, and
+ * - it defines clockwise circle placement order, and
  * - it defines fallback winner priority when no ranked model matches the roster.
  *
  * `id` MUST equal the OpenRouter author slug (winner match is
